@@ -24,7 +24,10 @@ def catalog(monkeypatch):
         INSERT INTO players VALUES
             (1, 'a', 'Alpha', 'PG', NULL, 1),
             (2, 'b', 'Bravo', 'C', NULL, 2),
-            (3, 'c', 'Charlie', 'SF', NULL, NULL);
+            (3, 'c', 'Charlie', 'SF', NULL, NULL),
+            (4, 'd', 'Delta', 'PG', NULL, 1),
+            (5, 'e', 'Echo', 'SG', NULL, 1),
+            (6, 'f', 'Foxtrot', 'PF', NULL, 1);
         ALTER TABLE players ADD COLUMN first_name TEXT;
         ALTER TABLE players ADD COLUMN last_name TEXT;
         ALTER TABLE teams ADD COLUMN city TEXT;
@@ -32,7 +35,7 @@ def catalog(monkeypatch):
         ALTER TABLE teams ADD COLUMN created_at DATETIME;
         INSERT INTO games VALUES (1, '2025-26');
         INSERT INTO clips VALUES (10, 1), (11, 1);
-        INSERT INTO clip_players VALUES (1, 10), (1, 10), (1, 11);
+        INSERT INTO clip_players VALUES (1, 10), (1, 10), (1, 11), (5, 10), (5, 11), (6, 10);
     ''')
 
     engine = create_engine('sqlite://', creator=lambda: db)
@@ -48,9 +51,10 @@ def test_catalog_includes_zero_clip_players_and_empty_teams(catalog):
     assert response.status_code == 200
     data = response.get_json()
     assert data['teams'] == ['BOS', 'LAL', 'NYK']
-    assert data['total'] == 3
+    assert data['total'] == 6
     assert [(p['full_name'], p['clips'], p['games']) for p in data['players']] == [
-        ('Alpha', 2, 1), ('Bravo', 0, 0), ('Charlie', 0, 0)]
+        ('Alpha', 2, 1), ('Bravo', 0, 0), ('Charlie', 0, 0),
+        ('Delta', 0, 0), ('Echo', 2, 1), ('Foxtrot', 1, 1)]
     assert data['players'][2]['team'] == ''
 
 
@@ -67,10 +71,24 @@ def test_team_and_search_include_players_without_clips(catalog):
 
 def test_pagination_accepts_zero_clip_cursor(catalog, monkeypatch):
     monkeypatch.setattr(players, 'CLIP_PAGE', 1)
-    first = catalog.get('/api/players').get_json()
-    second = catalog.get(f"/api/players?cursor={first['cursor']}").get_json()
-    assert second['players'][0]['full_name'] == 'Bravo'
-    third = catalog.get(f"/api/players?cursor={second['cursor']}").get_json()
-    assert third['players'][0]['full_name'] == 'Charlie'
-    assert third['cursor'] is None
-    assert third['total'] == 3
+    cursor = None
+    names = []
+    for _ in range(6):
+        page = catalog.get('/api/players' if cursor is None else f'/api/players?cursor={cursor}').get_json()
+        names.append(page['players'][0]['full_name'])
+        cursor = page['cursor']
+    assert names == ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot']
+    assert cursor is None
+
+
+def test_team_filter_sorts_by_clips_then_name(catalog, monkeypatch):
+    monkeypatch.setattr(players, 'CLIP_PAGE', 1)
+    cursor = None
+    names = []
+    for _ in range(4):
+        url = '/api/players?team=BOS' if cursor is None else f'/api/players?team=BOS&cursor={cursor}'
+        page = catalog.get(url).get_json()
+        names.append(page['players'][0]['full_name'])
+        cursor = page['cursor']
+    assert names == ['Alpha', 'Echo', 'Foxtrot', 'Delta']
+    assert cursor is None

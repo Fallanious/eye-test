@@ -11,7 +11,7 @@ from werkzeug.wsgi import ClosingIterator
 
 from flask import Blueprint, jsonify, request, send_file
 
-from sqlalchemy import Text, cast, func, select, tuple_
+from sqlalchemy import Text, and_, cast, func, or_, select, tuple_
 from sqlalchemy.orm import joinedload, load_only, selectinload, with_expression
 
 from dataclass.clips import Clip, ClipPlayer
@@ -189,14 +189,27 @@ def list_players():
     order = (Player.full_name, Player.id)
     with session:
         total = session.scalar(catalog.with_only_columns(func.count(Player.id)))
-        if cursor is not None:
-            mark = session.execute(catalog.with_only_columns(*order).where(Player.id == cursor)).first()
-            if mark is None:
-                return jsonify(error="Cursor player was not found."), 404
-            catalog = catalog.where(tuple_(*order) > tuple_(*mark))
-        rows = session.scalars(
-            player_cards(catalog).order_by(*order).limit(CLIP_PAGE + 1)
-        ).all()
+        cards = player_cards(catalog)
+        if team:
+            # A team roster is most film first. The same clip count falls back to name.
+            clips = func.count(ClipPlayer.clip_id.distinct())
+            cards = cards.order_by(clips.desc(), *order)
+            if cursor is not None:
+                mark = session.scalar(player_cards(catalog.where(Player.id == cursor)))
+                if mark is None:
+                    return jsonify(error="Cursor player was not found."), 404
+                cards = cards.having(or_(
+                    clips < mark.clips,
+                    and_(clips == mark.clips, tuple_(*order) > tuple_(mark.full_name, mark.id)),
+                ))
+        else:
+            if cursor is not None:
+                mark = session.execute(catalog.with_only_columns(*order).where(Player.id == cursor)).first()
+                if mark is None:
+                    return jsonify(error="Cursor player was not found."), 404
+                cards = player_cards(catalog.where(tuple_(*order) > tuple_(*mark)))
+            cards = cards.order_by(*order)
+        rows = session.scalars(cards.limit(CLIP_PAGE + 1)).all()
         seasons = [season_label(value) for value in session.scalars(
             select(Game.season).join(Clip, Clip.game_id == Game.id).distinct().order_by(Game.season)
         )]
