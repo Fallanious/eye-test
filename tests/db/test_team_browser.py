@@ -6,6 +6,7 @@ import psycopg
 
 from test_persist_matcher_clips import postgres_url, _reset  # noqa: F401
 from eye_test import create_app
+from routes.engine import open_session
 
 pytestmark = pytest.mark.postgres
 
@@ -74,6 +75,16 @@ def test_clip_pagination_preserves_order_without_duplicates(client):
 def test_playback_checks_game_and_team_and_missing_film(client):
     assert client.get('/api/teams/3/games/1/clips/1').status_code == 404
     assert client.get('/api/teams/1/games/999/clips/1').status_code == 404
+    response = client.get('/api/teams/1/games/1/clips/1')
+    assert response.status_code == 404
+    assert 'no film' in response.json['error']
+
+
+def test_first_clip_request_recovers_from_a_closed_idle_connection(client):
+    with open_session() as session:
+        idle_connection = session.connection().connection.driver_connection
+    # The pool still holds this connection when the next request arrives.
+    idle_connection.close()
     response = client.get('/api/teams/1/games/1/clips/1')
     assert response.status_code == 404
     assert 'no film' in response.json['error']

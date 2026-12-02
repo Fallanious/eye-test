@@ -81,17 +81,17 @@ def combine_clips(clip_paths, output_path):
 # is decoding far more than the clip window.
 PROBE_TIMEOUT_S = 10
 CUT_TIMEOUT_S = 30
-# H.264 and AV1 play from an mp4. Re-encoding AV1 is minutes on a small CPU.
-COPYABLE_VIDEO = {'h264', 'av1'}
+# Decoding AV1 and encoding H.264 on the API worker takes longer than a remux.
+ENCODE_TIMEOUT_S = 180
 COPYABLE_AUDIO = {None, 'aac'}
 
 
 def probe_codecs(path):
-    """Return (vcodec, acodec) for the first video and audio streams via ffprobe."""
+    """Inspect the streams that the MP4 cut will use."""
     cmd = [
         'ffprobe',
         '-v', 'error',
-        '-show_entries', 'stream=codec_type,codec_name',
+        '-show_entries', 'stream=codec_type,codec_name,pix_fmt',
         '-of', 'json',
         path,
     ]
@@ -100,30 +100,30 @@ def probe_codecs(path):
         timeout=PROBE_TIMEOUT_S,
     )
     data = json.loads(result.stdout or '{}')
-    vcodec = acodec = None
+    vcodec = acodec = pixel_format = None
     for stream in data.get('streams') or []:
         codec_type = stream.get('codec_type')
         codec_name = stream.get('codec_name')
         if codec_type == 'video' and vcodec is None:
             vcodec = codec_name
+            pixel_format = stream.get('pix_fmt')
         elif codec_type == 'audio' and acodec is None:
             acodec = codec_name
-    return vcodec, acodec
+    return vcodec, acodec, pixel_format
 
 
-def _ffmpeg_command(video_path, start_time, end_time, output_path, keep_audio=True, fast_copy=True):
+def _ffmpeg_command(video_path, start_time, end_time, output_path, keep_audio=True, fast_copy=True, allow_av1=True):
     """Build the cut command. The finished mp4 starts at this play, not at the previous keyframe."""
     duration = end_time - start_time
     output_ext = os.path.splitext(output_path)[1].lower()
     
-    # Copy H.264 or AV1 when audio is already AAC or missing. The stored games are
-    # AV1 in MKV, and re-encoding one clip on a small CPU takes minutes.
-    # VP9, Opus, and an unreadable header still become H.264.
     force_reencode = not fast_copy
     if fast_copy and output_ext in ('.mp4', '.mov'):
         try:
-            vcodec, acodec = probe_codecs(video_path)
-            force_reencode = vcodec not in COPYABLE_VIDEO or acodec not in COPYABLE_AUDIO
+            vcodec, acodec, pixel_format = probe_codecs(video_path)
+            copy_video = (vcodec == 'h264' and pixel_format in ('yuv420p', 'yuvj420p')
+                          or vcodec == 'av1' and allow_av1)
+            force_reencode = not copy_video or acodec not in COPYABLE_AUDIO
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError):
             force_reencode = True
 
@@ -137,14 +137,25 @@ def _ffmpeg_command(video_path, start_time, end_time, output_path, keep_audio=Tr
     if str(video_path).startswith('http'):
         cmd.append('-seekable')
         cmd.append('1')
+    if force_reencode and not allow_av1:
+        cmd.extend(['-threads:v', '2'])
     cmd.extend(['-i', video_path])
+    if output_ext in ('.mp4', '.mov'):
+        cmd.extend(['-map', '0:v:0', '-map', '0:a:0?'])
     
     if fast_copy and not force_reencode:
         # Fast: copy codecs without re-encoding
         cmd.extend(['-c', 'copy'])
     else:
         # Fallback for a codec the browser cannot play from the copy.
-        cmd.extend(['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '18', '-c:a', 'aac'])
+        cmd.extend(['-c:v', 'libx264'])
+        if allow_av1:
+            cmd.extend(['-preset', 'ultrafast', '-crf', '18'])
+        else:
+            # Bound the size of the compatibility download on a cellular connection.
+            cmd.extend(['-preset', 'veryfast', '-crf', '23', '-maxrate', '5M', '-bufsize', '5M',
+                        '-threads:v', '2'])
+        cmd.extend(['-pix_fmt', 'yuv420p', '-c:a', 'aac'])
     
     if not keep_audio:
         cmd.extend(['-an'])  # Remove audio
@@ -158,7 +169,7 @@ def _ffmpeg_command(video_path, start_time, end_time, output_path, keep_audio=Tr
     return cmd
 
 
-def extract_clip(video_path, start_time, end_time, output_path, keep_audio=True, fast_copy=True, quiet=False):
+def extract_clip(video_path, start_time, end_time, output_path, keep_audio=True, fast_copy=True, quiet=False, *, allow_av1=True):
     """
     Extract a clip from video using ffmpeg.
 
@@ -170,13 +181,15 @@ def extract_clip(video_path, start_time, end_time, output_path, keep_audio=True,
         keep_audio: Include audio in clip
         fast_copy: Copy H.264 or AV1 when audio is AAC or missing.
                    Other codecs are re-encoded to H.264.
+        allow_av1: Allow AV1 passthrough for clients that can decode it.
     """
     cmd = _ffmpeg_command(
         video_path, start_time, end_time, output_path,
-        keep_audio=keep_audio, fast_copy=fast_copy,
+        keep_audio=keep_audio, fast_copy=fast_copy, allow_av1=allow_av1,
     )
     try:
-        subprocess.run(cmd, check=True, stderr=subprocess.PIPE, stdout=subprocess.PIPE, timeout=CUT_TIMEOUT_S)
+        timeout = ENCODE_TIMEOUT_S if 'libx264' in cmd else CUT_TIMEOUT_S
+        subprocess.run(cmd, check=True, stderr=subprocess.PIPE, stdout=subprocess.PIPE, timeout=timeout)
         return True
     except subprocess.TimeoutExpired:
         print("    Error: ffmpeg timed out cutting this clip")

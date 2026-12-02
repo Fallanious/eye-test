@@ -33,6 +33,14 @@ export function playerClipUrl(playerId: number, clipId: number): string {
   return `${BASE}/api/players/${playerId}/clips/${clipId}`;
 }
 
+export async function fetchClip(url: string, signal: AbortSignal): Promise<Blob> {
+  const res = await fetch(`${url}?codec=h264`, { signal });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Error(data?.error || `Could not load this clip (HTTP ${res.status}).`);
+  }
+  return res.blob();
+}
 
 export function fetchTeams(signal?: AbortSignal) {
   return fetchJSON<{ teams: BrowserTeam[] }>('/api/teams', { signal });

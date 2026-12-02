@@ -1336,18 +1336,6 @@ main {
   object-fit: contain;
 }
 
-.tb-video-loading {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  padding: 7px 10px;
-  border-radius: 5px;
-  color: #fff;
-  background: #182128dd;
-  pointer-events: none;
-  font-size: 12px;
-}
-
 .tb-preview .pb-now {
   margin-top: 18px;
 }

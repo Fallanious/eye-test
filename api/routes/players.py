@@ -342,7 +342,8 @@ def serve_clip_row(row, clip_id):
     try:
         from generate_clips import extract_clip
 
-        ok = extract_clip(source, start, end, path, quiet=True)
+        ok = extract_clip(source, start, end, path, quiet=True,
+                          allow_av1=False)
         if not ok or os.path.getsize(path) <= 0:
             _remove(path)
             return jsonify({"error": "Could not cut this clip."}), 502
@@ -354,6 +355,7 @@ def serve_clip_row(row, clip_id):
         path,
         mimetype="video/mp4",
         conditional=True,
+        as_attachment=request.args.get("download") == "1",
         download_name=f"{clip_id}.mp4",
     )
     response.headers["Cache-Control"] = "private, max-age=3600"
