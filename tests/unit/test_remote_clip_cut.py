@@ -3,9 +3,7 @@
 import json
 import subprocess
 
-import pytest
-
-from generate_clips import CUT_TIMEOUT_S, ENCODE_TIMEOUT_S, PROBE_TIMEOUT_S, extract_clip
+from generate_clips import CUT_TIMEOUT_S, PROBE_TIMEOUT_S, extract_clip
 
 
 def test_remote_cut_seeks_before_reading(monkeypatch, tmp_path):
@@ -27,36 +25,24 @@ def test_remote_cut_seeks_before_reading(monkeypatch, tmp_path):
     assert "libx264" in ffmpeg
     assert ffmpeg[ffmpeg.index("-crf") + 1] == "18"
     assert probe_timeout == PROBE_TIMEOUT_S
-    assert cut_timeout == ENCODE_TIMEOUT_S
+    assert cut_timeout == CUT_TIMEOUT_S
 
 
-@pytest.mark.parametrize('video,pixel_format,allow_av1,copy', [
-    ('av1', 'yuv420p', True, True),
-    ('av1', 'yuv420p', False, False),
-    ('h264', 'yuv420p', False, True),
-    ('h264', 'yuv420p10le', False, False),
-])
-def test_mp4_codec_selection(monkeypatch, tmp_path, video, pixel_format, allow_av1, copy):
+def test_av1_game_is_remuxed(monkeypatch, tmp_path):
     calls = []
 
     def run(cmd, *args, **kwargs):
-        calls.append(([str(part) for part in cmd], kwargs.get("timeout")))
+        calls.append([str(part) for part in cmd])
         if cmd[0] == "ffprobe":
-            body = json.dumps({"streams": [{"codec_type": "video", "codec_name": video, "pix_fmt": pixel_format}]})
+            body = json.dumps({"streams": [{"codec_type": "video", "codec_name": "av1"}]})
             return subprocess.CompletedProcess(cmd, 0, stdout=body, stderr="")
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
     monkeypatch.setattr("generate_clips.subprocess.run", run)
-    assert extract_clip("https://example.test/game.mkv?X-Amz-Signature=secret", 877, 882,
-                        str(tmp_path / "c.mp4"), quiet=True, allow_av1=allow_av1)
-    ffmpeg, timeout = next(item for item in calls if item[0][0] == "ffmpeg")
-    if copy:
-        assert ffmpeg[ffmpeg.index("-c") + 1] == "copy"
-        assert timeout == CUT_TIMEOUT_S
-    else:
-        assert ffmpeg[ffmpeg.index("-c:v") + 1] == "libx264"
-        assert ffmpeg[ffmpeg.index("-pix_fmt") + 1] == "yuv420p"
-        assert timeout == ENCODE_TIMEOUT_S
+    assert extract_clip("https://example.test/game.mkv?X-Amz-Signature=secret", 877, 882, str(tmp_path / "c.mp4"), quiet=True)
+    ffmpeg = next(cmd for cmd in calls if cmd[0] == "ffmpeg")
+    assert ffmpeg[ffmpeg.index("-c") + 1] == "copy"
+    assert "libx264" not in ffmpeg
 
 
 def test_remote_failure_does_not_print_the_signed_url(monkeypatch, tmp_path, capsys):

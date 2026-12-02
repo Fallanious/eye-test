@@ -6,7 +6,6 @@ import { usePlayerClips } from '../hooks/usePlayerClips';
 import { usePlayerLibrary } from '../hooks/usePlayerLibrary';
 import type { BrowserPlayer } from '../types';
 import ClipStack from './ClipStack';
-import ClipVideo from './ClipVideo';
 import TeamPickerPreview from './TeamPickerPreview';
 import LoadingCrossfade from './LoadingCrossfade';
 
@@ -198,9 +197,7 @@ function PlayerDetail({ id }: { id: number }) {
       </div>
       <div className="pb-session" style={{ '--player-color': playerColor } as CSSProperties}>
         <section className="pb-preview" aria-label="Film preview">
-          {clipId
-            ? <ClipVideo key={`${clipId}:${attempt}`} url={playerClipUrl(selected.id, clipId)} stageClass="pb-stage" videoClass="main-player pb-film" />
-            : <div className="pb-stage"><div className="pb-placeholder" role="status">{selected.clips === 0 ? 'No clips available for this player yet.' : 'Select a play to watch'}</div></div>}
+          <PlayerPreview key={clipId} player={selected} clipId={clipId} attempt={attempt} />
         </section>
         <section className="pb-plays" aria-label="Player plays">
           <div className="pb-queue-head">
@@ -260,4 +257,18 @@ function PlayerDetail({ id }: { id: number }) {
       </div>
     </>
   );
+}
+
+function PlayerPreview({ player, clipId, attempt }: { player: BrowserPlayer; clipId: number | null; attempt: number }) {
+  const [failedAttempt, setFailedAttempt] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const failed = failedAttempt === attempt;
+  return <>
+    <div className="pb-stage" aria-busy={!!clipId && !loaded && !failed}>
+      {clipId && !failed
+        ? <video className="main-player pb-film" controls autoPlay playsInline preload="auto" src={playerClipUrl(player.id, clipId)} onLoadedData={() => setLoaded(true)} onError={() => setFailedAttempt(attempt)} />
+        : <div className="pb-placeholder" role="status">{failed ? 'Preview unavailable' : player.clips === 0 ? 'No clips available for this player yet.' : 'Select a play to watch'}</div>}
+    </div>
+    {failed && <p role="alert" className="notice">Could not cut this clip.</p>}
+  </>;
 }

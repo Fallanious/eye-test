@@ -40,11 +40,8 @@ def test_invalid_clip_never_signs_or_cuts(tmp_path, monkeypatch, row, status):
     assert conn.parameters['id_1'] == 9
 
 
-@pytest.mark.parametrize('query,disposition,allow_av1', [
-    ('', 'inline', False), ('?codec=h264', 'inline', False),
-    ('?codec=av1', 'inline', False), ('?download=1', 'attachment', False),
-])
-def test_playback_returns_only_cut_and_cleans_up(tmp_path, monkeypatch, query, disposition, allow_av1):
+@pytest.mark.parametrize('query,disposition', [('', 'inline'), ('?download=1', 'attachment')])
+def test_playback_returns_only_cut_and_cleans_up(tmp_path, monkeypatch, query, disposition):
     app = create_app({'TESTING': True, 'REDIS_URL': '', 'RATE_LIMIT_PATH': str(tmp_path/'limits'),
                       'DATABASE_URL': 'unused'})
     monkeypatch.setattr(players, 'connect', lambda: (Connection((2, 5, 'games/game.mkv')), None))
@@ -52,7 +49,6 @@ def test_playback_returns_only_cut_and_cleans_up(tmp_path, monkeypatch, query, d
     paths = []
     def cut(source, start, end, path, **kwargs):
         assert (source, start, end) == ('https://film.test/signed', 2, 5)
-        assert kwargs['allow_av1'] is allow_av1
         paths.append(Path(path))
         Path(path).write_bytes(b'cut-video')
         return True

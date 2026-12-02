@@ -24,7 +24,7 @@ def open_session():
         url = os.environ.get("DATABASE_URL_SQLALCHEMY")
         if not url:
             raise RuntimeError("DATABASE_URL_SQLALCHEMY is not set")
-        engine = create_engine(url, pool_size=10, pool_pre_ping=True, connect_args={"connect_timeout": 8})
+        engine = create_engine(url, pool_size=10, connect_args={"connect_timeout": 8})
         SessionLocal.configure(bind=engine)
     return SessionLocal()
 

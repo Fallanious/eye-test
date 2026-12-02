@@ -6,7 +6,6 @@ import type { BrowserTeam, TeamGame, GameClip, GameClipPage } from '../types';
 import { TEAM_ALIASES, cardColors, teamName, teamColors } from '../teamTheme';
 import GamePlayerFilter from './GamePlayerFilter';
 import ClipStack from './ClipStack';
-import ClipVideo from './ClipVideo';
 import TeamPickerPreview from './TeamPickerPreview';
 import LoadingCrossfade from './LoadingCrossfade';
 import GameLoadingRows from './GameLoadingRows';
@@ -166,6 +165,8 @@ export function GameFilm({ team, game, scope = 'team', back }: { team: FilmTeam;
 function GamePreview({ scope, team, game, clipId, selected, onClear }: {
   scope: GameScope; team: FilmTeam; game: FilmGame; clipId: number; selected: GameClip | null; onClear: () => void;
 }) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [details, setDetails] = useState(selected);
   useEffect(() => {
     if (selected) return;
@@ -176,7 +177,11 @@ function GamePreview({ scope, team, game, clipId, selected, onClear }: {
     return () => controller.abort();
   }, [team.id, game.id, clipId, selected, scope]);
   return <>
-    <ClipVideo url={gameClipUrl(team.id, game.id, clipId)} stageClass="tb-video-stage" onClear={onClear} />
+    <div className="tb-video-stage">
+      <video controls playsInline autoPlay src={gameClipUrl(team.id, game.id, clipId)} onLoadedData={() => setLoaded(true)} onError={() => setFailed(true)} />
+      {!loaded && !failed && <span className="tb-video-loading pb-loading-fade" role="status">Loading play…</span>}
+    </div>
+    {failed && <p className="notice" role="alert">Could not load this clip. Select it again to retry. <button onClick={onClear}>Clear preview</button></p>}
     {details && <div className="pb-now"><h2>{details.description}</h2><p>{periodLabel(details.period)} · {details.game_clock} · {details.duration_label}</p></div>}
   </>;
 }
