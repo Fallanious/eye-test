@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router';
 import { fetchPlayer, playerClipUrl } from '../api';
 import { positiveId, useBrowseParams } from '../hooks/useBrowseParams';
@@ -6,6 +6,7 @@ import { usePlayerClips } from '../hooks/usePlayerClips';
 import { usePlayerLibrary } from '../hooks/usePlayerLibrary';
 import type { BrowserPlayer } from '../types';
 import ClipStack from './ClipStack';
+import MobilePlays from './MobilePlays';
 import TeamPickerPreview from './TeamPickerPreview';
 import LoadingCrossfade from './LoadingCrossfade';
 
@@ -140,9 +141,16 @@ function PlayerLibrary() {
   );
 }
 
+const phone = window.matchMedia('(max-width: 700px), (max-height: 500px) and (pointer: coarse)');
+function subscribePhone(change: () => void) {
+  phone.addEventListener('change', change);
+  return () => phone.removeEventListener('change', change);
+}
+
 function PlayerDetail({ id }: { id: number }) {
   const { params, update } = useBrowseParams();
   const role = PLAYER_FILTERS.find(item => item.role === params.get('role'))?.role || '';
+  const mobile = useSyncExternalStore(subscribePhone, () => phone.matches);
   const clutch = params.get('clutch') === '1';
   const clipId = positiveId(params.get('clip'));
   const clipRole = params.get('clipRole');
@@ -172,7 +180,7 @@ function PlayerDetail({ id }: { id: number }) {
     }, { root: queueRef.current });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [moreClips, clips.clips.length, loadMoreClips, selected]);
+  }, [moreClips, clips.clips.length, loadMoreClips, selected, mobile]);
 
   const listParams = new URLSearchParams();
   for (const key of ['team', 'q']) {
@@ -181,6 +189,10 @@ function PlayerDetail({ id }: { id: number }) {
   }
   const back = <Link className="pb-back" to={{ pathname: '/players', search: listParams.toString() }}>Back</Link>;
   if (!selected) return <>{back}{error ? <p role="alert">{error}</p> : <p role="status">Loading player…</p>}</>;
+  if (mobile) return <>
+    {back}
+    <MobilePlays player={selected} queue={clips} role={role} clutch={clutch} endRef={endRef} />
+  </>;
   const playerColor = selected.team ? teamColors(selected.team)[0] : '#242426';
   return (
     <>

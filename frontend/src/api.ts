@@ -20,13 +20,13 @@ export function fetchPlayer(id: number, signal: AbortSignal) {
   return fetchJSON<BrowserPlayer>(`/api/players/${id}`, { signal });
 }
 
-export async function fetchPlayerClips(playerId: number, page?: { cursor?: number | null; role?: string; clutch?: boolean }): Promise<PlayerClipPage> {
+export async function fetchPlayerClips(playerId: number, page?: { cursor?: number | null; role?: string; clutch?: boolean }, signal?: AbortSignal): Promise<PlayerClipPage> {
   const params = new URLSearchParams();
   if (page?.cursor) params.set('cursor', String(page.cursor));
   if (page?.clutch) params.set('clutch', '1');
   if (page?.role) params.set('role', page.role);
   const query = params.toString();
-  return fetchJSON(`/api/players/${playerId}/clips${query ? `?${query}` : ''}`);
+  return fetchJSON(`/api/players/${playerId}/clips${query ? `?${query}` : ''}`, { signal });
 }
 
 export function playerClipUrl(playerId: number, clipId: number): string {

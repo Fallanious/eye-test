@@ -11,7 +11,11 @@ export function usePlayerClips(playerId: number, role: string, clutch: boolean) 
   const generation = useRef(0);
   const busy = useRef(false);
 
+  const active = useRef<AbortController | null>(null);
+
   useEffect(() => {
+    const controller = new AbortController();
+    active.current = controller;
     const token = ++generation.current;
     busy.current = false;
     setLoading(true);
@@ -19,7 +23,7 @@ export function usePlayerClips(playerId: number, role: string, clutch: boolean) 
     setCursor(null);
     setClips([]);
     setError('');
-    fetchPlayerClips(playerId, { role, clutch }).then(page => {
+    fetchPlayerClips(playerId, { role, clutch }, controller.signal).then(page => {
       if (token !== generation.current) return;
       setClips(page.clips);
       setCursor(page.cursor);
@@ -28,7 +32,7 @@ export function usePlayerClips(playerId: number, role: string, clutch: boolean) 
     }).finally(() => {
       if (token === generation.current) setLoading(false);
     });
-    return () => { generation.current = token + 1; };
+    return () => { generation.current = token + 1; controller.abort(); };
   }, [playerId, role, clutch]);
 
   const loadMore = useCallback(async () => {
@@ -37,7 +41,7 @@ export function usePlayerClips(playerId: number, role: string, clutch: boolean) 
     busy.current = true;
     setLoadingMore(true);
     try {
-      const page = await fetchPlayerClips(playerId, { role, clutch, cursor });
+      const page = await fetchPlayerClips(playerId, { role, clutch, cursor }, active.current?.signal);
       if (token !== generation.current) return;
       setClips(previous => [...previous, ...page.clips]);
       setCursor(page.cursor);
