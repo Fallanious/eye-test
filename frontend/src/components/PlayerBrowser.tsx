@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router';
 import { fetchPlayer, playerClipUrl } from '../api';
 import { positiveId, useBrowseParams } from '../hooks/useBrowseParams';
+import { usePhone } from '../hooks/usePhone';
 import { usePlayerClips } from '../hooks/usePlayerClips';
 import { usePlayerLibrary } from '../hooks/usePlayerLibrary';
 import type { BrowserPlayer } from '../types';
@@ -141,16 +142,10 @@ function PlayerLibrary() {
   );
 }
 
-const phone = window.matchMedia('(max-width: 700px), (max-height: 500px) and (pointer: coarse)');
-function subscribePhone(change: () => void) {
-  phone.addEventListener('change', change);
-  return () => phone.removeEventListener('change', change);
-}
-
 function PlayerDetail({ id }: { id: number }) {
   const { params, update } = useBrowseParams();
   const role = PLAYER_FILTERS.find(item => item.role === params.get('role'))?.role || '';
-  const mobile = useSyncExternalStore(subscribePhone, () => phone.matches);
+  const mobile = usePhone();
   const clutch = params.get('clutch') === '1';
   const clipId = positiveId(params.get('clip'));
   const clipRole = params.get('clipRole');

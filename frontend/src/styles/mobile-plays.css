@@ -82,6 +82,8 @@
 .mobile-controls, .mobile-filters { display: flex; gap: 6px; }
 .mobile-controls button { flex: 1; padding: 6px; }
 .mobile-filters { margin: 10px 0; flex-wrap: wrap; align-items: center; }
+.mobile-plays .tb-player-filters { margin: 0 0 12px; }
+.mobile-plays .tb-player-menu { z-index: 4; }
 .mobile-filters h2 { margin-right: auto; }
 .mobile-filters button[aria-pressed=true] { background: #1648ae; color: white; font-weight: 700; }
 .mobile-row small { color: #53535b; }

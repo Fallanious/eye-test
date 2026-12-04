@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { positiveId, useBrowseParams } from '../hooks/useBrowseParams';
+import { usePhone } from '../hooks/usePhone';
 import { fetchTeams, fetchTeamGames, fetchGameClips, gameClipUrl, type GameScope } from '../api';
 import type { BrowserTeam, TeamGame, GameClip, GameClipPage } from '../types';
 import { TEAM_ALIASES, cardColors, teamName, teamColors } from '../teamTheme';
@@ -9,6 +10,7 @@ import ClipStack from './ClipStack';
 import TeamPickerPreview from './TeamPickerPreview';
 import LoadingCrossfade from './LoadingCrossfade';
 import GameLoadingRows from './GameLoadingRows';
+import MobileGamePlays from './MobileGamePlays';
 import { GAME_FILTERS, PLAY_LABELS, playLabel } from '../playLabels';
 
 function message(error: unknown) { return error instanceof Error ? error.message : 'Could not load film.'; }
@@ -124,6 +126,7 @@ export function GameMatchupTitle({ away, home }: { away: string; home: string })
 
 export function GameFilm({ team, game, scope = 'team', back }: { team: FilmTeam; game: FilmGame; scope?: GameScope; back?: string }) {
   const { params, update } = useBrowseParams();
+  const mobile = usePhone();
   const clutch = params.get('clutch') === '1';
   const categoryValues = params.getAll('category').join(',');
   const playerValues = params.getAll('player').join(',');
@@ -137,8 +140,11 @@ export function GameFilm({ team, game, scope = 'team', back }: { team: FilmTeam;
     setPlayAttempt(n => n + 1);
     update({ clip: String(clip.id) });
   }
+  const backLink = <Link className="pb-back" to={back ?? `/teams/${team.id}`}>{back ? 'Games' : `All ${team.abbr} games`}</Link>;
+  const list = <GameClipList mobile={mobile} scope={scope} key={JSON.stringify([categories, clutch, players])} players={players} clutch={clutch} team={team} game={game} categories={categories} active={activeId} onPlay={play} />;
+  if (mobile) return <>{backLink}{list}</>;
   return <section className="tb-film-page" style={teamStyle(team)} aria-label="Game film">
-    <Link className="pb-back" to={back ?? `/teams/${team.id}`}>{back ? 'Games' : `All ${team.abbr} games`}</Link>
+    {backLink}
     <div className="tb-heading">
       {scope === 'both' ? <GameMatchupTitle away={game.away} home={game.home} /> : <div className="tb-team-title">
         <ClipStack className="pb-team-mark" colors={teamColors(team.abbr)} />
@@ -148,7 +154,8 @@ export function GameFilm({ team, game, scope = 'team', back }: { team: FilmTeam;
     </div>
     <div className="tb-scope"><span>{scope === 'both' ? 'Both teams' : teamName(team.abbr)} plays</span><span>{categories.length > 1 ? 'Matches any selected category' : 'Filter this game by category'}</span></div>
     <GamePlayerFilter scope={scope} team={team} gameId={game.id} selected={players} onChange={ids => update({ player: ids.map(String) })} />
-    <div className="pb-types tb-categories"><button className={!categories.length ? 'active' : ''} aria-pressed={!categories.length} onClick={() => update({ category: [] })}>{PLAY_LABELS.all}</button>
+    <div className="pb-types tb-categories" role="group" aria-label="Filter this game by category">
+      <button className={!categories.length ? 'active' : ''} aria-pressed={!categories.length} onClick={() => update({ category: [] })}>{PLAY_LABELS.all}</button>
       <button aria-pressed={clutch} className={clutch ? 'active' : ''} onClick={() => update({ clutch: clutch ? '' : '1' })}>Clutch</button>
       {GAME_FILTERS.map(({ category: key, label }) => <button key={key} className={categories.includes(key) ? 'active' : ''} aria-pressed={categories.includes(key)} onClick={() => update({ category: categories.includes(key) ? categories.filter(c => c !== key) : [...categories, key] })}>{label}</button>)}
     </div>
@@ -157,7 +164,7 @@ export function GameFilm({ team, game, scope = 'team', back }: { team: FilmTeam;
         {activeId ? <GamePreview scope={scope} key={`${activeId}:${playAttempt}`} team={team} game={game} clipId={activeId} selected={active?.id === activeId ? active : null} onClear={() => update({ clip: '' })} />
           : <div className="tb-video-stage"><div className="pb-placeholder">Select a play to watch</div></div>}
       </section>
-      <GameClipList scope={scope} key={JSON.stringify([categories, clutch, players])} players={players} clutch={clutch} team={team} game={game} categories={categories} active={activeId} onPlay={play} />
+      {list}
     </div>
   </section>;
 }
@@ -186,7 +193,7 @@ function GamePreview({ scope, team, game, clipId, selected, onClear }: {
   </>;
 }
 
-function GameClipList({ scope, team, game, players, categories, clutch, active, onPlay }: { scope: GameScope; team: FilmTeam; game: FilmGame; players: number[]; categories: string[]; clutch: boolean; active: number | null; onPlay: (clip: GameClip) => void }) {
+function GameClipList({ mobile, scope, team, game, players, categories, clutch, active, onPlay }: { mobile: boolean; scope: GameScope; team: FilmTeam; game: FilmGame; players: number[]; categories: string[]; clutch: boolean; active: number | null; onPlay: (clip: GameClip) => void }) {
   const [page, setPage] = useState<GameClipPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -209,9 +216,12 @@ function GameClipList({ scope, team, game, players, categories, clutch, active, 
     catch (err) { if (alive.current) setError(message(err)); }
     finally { busy.current = false; if (alive.current) setLoading(false); }
   }
+  const retry = () => { setLoading(true); setAttempt(a => a + 1); };
+  if (mobile) return <MobileGamePlays team={team} game={game} scope={scope} categories={categories} players={players}
+    page={page} loading={loading} error={error} retry={retry} more={more} />;
   return <section className="pb-plays tb-clip-panel" aria-label="Game plays"><div className="pb-queue-head"><div className="pb-plays-head"><h2>Plays</h2><span role="status">{page ? `${page.total} clips` : 'Loading plays…'}</span></div></div>
     <div className="pb-queue-scroll">
-      {error && <div role="alert" className="notice">{error} {!page && <button onClick={() => { setLoading(true); setAttempt(a => a + 1); }}>Retry</button>}</div>}
+      {error && <div role="alert" className="notice">{error} {!page && <button onClick={retry}>Retry</button>}</div>}
       {page?.clips.map(clip => <button key={clip.id} className={`pb-row ${active === clip.id ? 'current' : ''}`} aria-pressed={active === clip.id} onClick={() => onPlay(clip)}><span><strong>{clip.description}</strong><small>{periodLabel(clip.period)} · {clip.game_clock}</small></span><span className="pb-kind">{clip.categories.map(playLabel).join(' · ')}</span><span className="pb-duration">{clip.duration_label}</span></button>)}
       {loading && <div className="tb-loading pb-loading-fade" role="status">Loading plays…</div>}
       {!loading && page?.clips.length === 0 && <p className="empty">No plays match these filters.</p>}
