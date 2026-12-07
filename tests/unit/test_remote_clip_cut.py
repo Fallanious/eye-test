@@ -39,7 +39,10 @@ def test_av1_game_is_remuxed(monkeypatch, tmp_path):
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
     monkeypatch.setattr("generate_clips.subprocess.run", run)
-    assert extract_clip("https://example.test/game.mkv?X-Amz-Signature=secret", 877, 882, str(tmp_path / "c.mp4"), quiet=True)
+    timings = {}
+    assert extract_clip("https://example.test/game.mkv?X-Amz-Signature=secret", 877, 882, str(tmp_path / "c.mp4"), quiet=True, timings=timings)
+    assert timings["mode"] == "copy"
+    assert timings["probe"] >= 0 and timings["ffmpeg"] >= 0
     ffmpeg = next(cmd for cmd in calls if cmd[0] == "ffmpeg")
     assert ffmpeg[ffmpeg.index("-c") + 1] == "copy"
     assert "libx264" not in ffmpeg
@@ -58,3 +61,22 @@ def test_remote_failure_does_not_print_the_signed_url(monkeypatch, tmp_path, cap
     logged = capsys.readouterr().out + capsys.readouterr().err
     assert "secret" not in logged
     assert "X-Amz-Signature" not in logged
+
+
+def test_stored_codecs_skip_probe_and_preserve_encoding_choice(monkeypatch, tmp_path):
+    commands = []
+
+    def run(cmd, **kwargs):
+        assert cmd[0] == "ffmpeg"
+        commands.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr("generate_clips.subprocess.run", run)
+    for codecs, mode in [(("h264", None), "copy"), (("av1", "aac"), "copy"),
+                         (("h264", "opus"), "encode"), (("vp9", "aac"), "encode")]:
+        timings = {}
+        assert extract_clip("https://example.test/game", 1, 5, str(tmp_path / "cut.mp4"),
+                            codecs=codecs, timings=timings)
+        assert timings["probe"] == 0
+        assert timings["mode"] == mode
+        assert ("copy" if mode == "copy" else "libx264") in commands[-1]

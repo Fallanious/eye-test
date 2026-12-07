@@ -68,3 +68,46 @@ PYTHONPATH=api:scripts .venv/bin/python scripts/match_play_timestamps.py --help
 ```
 
 Persistence retains CLIP's DEV/test target guards and source-provenance checks. These tools use `DATABASE_URL` and `APP_ENV`, separately from the public API's read-only URL. They are not a production migration mechanism; the existing Neon schema is reused without mutation by the API.
+
+### Measuring clip startup
+
+Server diagnostics default to off. Set `EYE_TEST_CLIP_TIMING=1` and restart the API
+to allow them. Anyone who requests `clipTiming=1` can see timings while enabled.
+Only those requests emit diagnostic headers and logs and use `Cache-Control: no-store`.
+Normal playback keeps its usual cache policy. Browser-only measurements work even
+when server diagnostics are disabled.
+
+Open the app with `?clipTiming=1` (or append `&clipTiming=1`), open DevTools Console,
+and filter for `[clip]`. The setting lasts for the tab. Reload with `?clipTiming=0`
+to disable it. Play several clips from different games. Use ordinary playback for cache tests. Compare median and p95 startup.
+
+- **First frame** measures expected presentation using the browser video frame callback
+  where supported. The click baseline is the most recent click within 1.5 seconds
+  before loadstart. Ignore it for autoplay, unrelated clicks or delayed navigation.
+  Data ready measures decoded availability and can precede playback.
+- **Request** appears when resource timing becomes available. Match by path and
+  page-relative timestamp. One playback can issue multiple range requests. Receive
+  time can overlap playback. Zero transfer bytes can indicate caching or restricted
+  timing visibility. Check Network for cached, partial or canceled requests.
+- **Server-Timing** in Network and matching `clip_timing` JSON server logs share a
+  trace ID for each successful origin response. Diagnostic responses bypass storage.
+  All durations are milliseconds. Server includes database connection and lookup (db),
+  URL signing (sign), ffprobe (probe), FFmpeg (ffmpeg), and response setup.
+  Both media processes include remote storage reads. Mode indicates copy or encode.
+  Bytes is the full MP4 size. Subtract server from uncached time to first byte to
+  estimate remaining overhead including browser scheduling, network, proxies and
+  worker queueing. Do not add server to its component durations.
+
+### Game codecs
+
+Apply `migrations/002_game_codecs.sql` before deploying playback or running the
+updated CLIP uploader. For the configured development database, run
+`.venv/bin/python scripts/backfill_game_codecs.py --apply`. This applies the
+migration and probes missing games via signed S3 URLs without saving source films.
+Reruns skip populated rows. Use `--refresh` to recheck all films after replacements
+made outside the uploader.
+
+The CLIP uploader saves the first video and audio codec names on upload or replacement.
+A known video codec with null audio means silent film. Playback uses these fields
+and reports zero probe time. Missing video metadata falls back to the original
+remote probe until backfilled. Playback sessions remain read-only.

@@ -4,6 +4,7 @@ Video Clip Generator
 Generates individual video clips from timestamp JSON files using ffmpeg.
 """
 
+from time import perf_counter
 import argparse
 import os
 import sys
@@ -111,7 +112,7 @@ def probe_codecs(path):
     return vcodec, acodec
 
 
-def _ffmpeg_command(video_path, start_time, end_time, output_path, keep_audio=True, fast_copy=True):
+def _ffmpeg_command(video_path, start_time, end_time, output_path, keep_audio=True, fast_copy=True, timings=None, codecs=None):
     """Build the cut command. The finished mp4 starts at this play, not at the previous keyframe."""
     duration = end_time - start_time
     output_ext = os.path.splitext(output_path)[1].lower()
@@ -121,11 +122,15 @@ def _ffmpeg_command(video_path, start_time, end_time, output_path, keep_audio=Tr
     # VP9, Opus, and an unreadable header still become H.264.
     force_reencode = not fast_copy
     if fast_copy and output_ext in ('.mp4', '.mov'):
+        started = perf_counter()
         try:
-            vcodec, acodec = probe_codecs(video_path)
+            vcodec, acodec = codecs if codecs is not None else probe_codecs(video_path)
             force_reencode = vcodec not in COPYABLE_VIDEO or acodec not in COPYABLE_AUDIO
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError):
             force_reencode = True
+        finally:
+            if timings is not None:
+                timings["probe"] = 0 if codecs is not None else (perf_counter() - started) * 1000
 
     # -ss and -t before -i seek and then read only this window.
     # -seekable 1 keeps a remote game on range requests; without it ffmpeg
@@ -158,7 +163,7 @@ def _ffmpeg_command(video_path, start_time, end_time, output_path, keep_audio=Tr
     return cmd
 
 
-def extract_clip(video_path, start_time, end_time, output_path, keep_audio=True, fast_copy=True, quiet=False):
+def extract_clip(video_path, start_time, end_time, output_path, keep_audio=True, fast_copy=True, quiet=False, timings=None, codecs=None):
     """
     Extract a clip from video using ffmpeg.
 
@@ -173,8 +178,11 @@ def extract_clip(video_path, start_time, end_time, output_path, keep_audio=True,
     """
     cmd = _ffmpeg_command(
         video_path, start_time, end_time, output_path,
-        keep_audio=keep_audio, fast_copy=fast_copy,
+        keep_audio=keep_audio, fast_copy=fast_copy, timings=timings, codecs=codecs,
     )
+    if timings is not None:
+        timings["mode"] = "copy" if "copy" in cmd else "encode"
+    started = perf_counter()
     try:
         subprocess.run(cmd, check=True, stderr=subprocess.PIPE, stdout=subprocess.PIPE, timeout=CUT_TIMEOUT_S)
         return True
@@ -190,6 +198,10 @@ def extract_clip(video_path, start_time, end_time, output_path, keep_audio=True,
         if stderr:
             print(f"    FFmpeg error: {stderr.decode('utf-8')[:200]}")
         return False
+
+    finally:
+        if timings is not None:
+            timings["ffmpeg"] = (perf_counter() - started) * 1000
 
 
 def main():

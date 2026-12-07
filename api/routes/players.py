@@ -1,5 +1,7 @@
 """Player catalog, clip metadata, and cuts from the S3 game."""
 
+import json
+import uuid
 import math
 import os
 import re
@@ -18,6 +20,7 @@ from dataclass.clips import Clip, ClipPlayer
 from dataclass.games import Game
 from dataclass.players import Player
 from dataclass.teams import Team
+from time import perf_counter
 from routes.engine import connect
 
 bp = Blueprint("players", __name__)
@@ -306,22 +309,25 @@ def _remove(path):
 @bp.route("/api/players/<int:player_id>/clips/<int:clip_id>")
 def serve_player_clip(player_id, clip_id):
     """Cut this play from the S3 game and return only that file."""
+    started = perf_counter()
     session, error = connect()
     if error:
         return error
     with session:
         row = session.execute(
-            select(Clip.video_start_s, Clip.video_end_s, Game.s3_key)
+            select(Clip.video_start_s, Clip.video_end_s, Game.s3_key, Game.video_codec, Game.audio_codec)
             .join(Clip.game)
             .join(ClipPlayer, ClipPlayer.clip_id == Clip.id)
             .where(ClipPlayer.player_id == player_id, Clip.id == clip_id)
             .limit(1)
         ).first()
-    return serve_clip_row(row, clip_id)
+    return serve_clip_row(row, clip_id, started)
 
 
-def serve_clip_row(row, clip_id):
+def serve_clip_row(row, clip_id, started):
     """Stream one validated clip, shared by player and game browsing."""
+    enabled = os.getenv("EYE_TEST_CLIP_TIMING") == "1" and request.args.get("clipTiming") == "1"
+    timings = {"db": (perf_counter() - started) * 1000} if enabled else None
     if row is None:
         return jsonify({"error": "Clip not found."}), 404
     if not row[2]:
@@ -333,7 +339,10 @@ def serve_clip_row(row, clip_id):
     try:
         from services.storage import presign_get_url
 
+        sign = perf_counter()
         source = presign_get_url(row[2])
+        if timings is not None:
+            timings["sign"] = (perf_counter() - sign) * 1000
     except Exception:
         return jsonify({"error": "Could not open the game film."}), 502
 
@@ -342,7 +351,8 @@ def serve_clip_row(row, clip_id):
     try:
         from generate_clips import extract_clip
 
-        ok = extract_clip(source, start, end, path, quiet=True)
+        codecs = (row[3], row[4]) if row[3] else None
+        ok = extract_clip(source, start, end, path, quiet=True, timings=timings, codecs=codecs)
         if not ok or os.path.getsize(path) <= 0:
             _remove(path)
             return jsonify({"error": "Could not cut this clip."}), 502
@@ -357,6 +367,17 @@ def serve_clip_row(row, clip_id):
         as_attachment=request.args.get("download") == "1",
         download_name=f"{clip_id}.mp4",
     )
-    response.headers["Cache-Control"] = "private, max-age=3600"
+    if timings is not None:
+        trace = uuid.uuid4().hex[:12]
+        size = os.path.getsize(path)
+        mode = timings.pop("mode", "unknown")
+        timings["server"] = (perf_counter() - started) * 1000
+        metrics = [f"{key};dur={value:.2f}" for key, value in timings.items()]
+        metrics.extend([f'trace;desc="{trace}"', f'mode;desc="{mode}"', f'bytes;desc="{size}"'])
+        response.headers["Server-Timing"] = ", ".join(metrics)
+        print(json.dumps(dict(event="clip_timing", trace=trace, clip=clip_id, mode=mode,
+                              bytes=size, status=response.status_code, range=request.range is not None,
+                              ms={k: round(v, 2) for k, v in timings.items()})), flush=True)
+    response.headers["Cache-Control"] = "no-store" if enabled else "private, max-age=3600"
     response.response = ClosingIterator(response.response, lambda: _remove(path))
     return response

@@ -41,14 +41,23 @@ def test_invalid_clip_never_signs_or_cuts(tmp_path, monkeypatch, row, status):
 
 
 @pytest.mark.parametrize('query,disposition', [('', 'inline'), ('?download=1', 'attachment')])
-def test_playback_returns_only_cut_and_cleans_up(tmp_path, monkeypatch, query, disposition):
+@pytest.mark.parametrize("server,requested", [(False, False), (False, True), (True, False), (True, True)])
+def test_playback_returns_only_cut_and_cleans_up(tmp_path, monkeypatch, query, disposition, server, requested, capsys):
+    monkeypatch.delenv("EYE_TEST_CLIP_TIMING", raising=False)
+    if server:
+        monkeypatch.setenv("EYE_TEST_CLIP_TIMING", "1")
+    if requested:
+        query += ("&" if query else "?") + "clipTiming=1"
+    enabled = server and requested
     app = create_app({'TESTING': True, 'REDIS_URL': '', 'RATE_LIMIT_PATH': str(tmp_path/'limits'),
                       'DATABASE_URL': 'unused'})
-    monkeypatch.setattr(players, 'connect', lambda: (Connection((2, 5, 'games/game.mkv')), None))
+    monkeypatch.setattr(players, 'connect', lambda: (Connection((2, 5, 'games/game.mkv', 'av1', None)), None))
     monkeypatch.setattr('services.storage.presign_get_url', lambda _: 'https://film.test/signed')
     paths = []
     def cut(source, start, end, path, **kwargs):
         assert (source, start, end) == ('https://film.test/signed', 2, 5)
+        assert kwargs["codecs"] == ("av1", None)
+        assert (kwargs["timings"] is not None) == enabled
         paths.append(Path(path))
         Path(path).write_bytes(b'cut-video')
         return True
@@ -57,6 +66,15 @@ def test_playback_returns_only_cut_and_cleans_up(tmp_path, monkeypatch, query, d
         response = players.serve_player_clip(7, 9)
         response.direct_passthrough = False
         assert response.headers['Content-Disposition'] == f'{disposition}; filename=9.mp4'
+        assert ("clip_timing" in capsys.readouterr().out) == enabled
+        assert response.headers["Cache-Control"] == ("no-store" if enabled else "private, max-age=3600")
+        if enabled:
+            timing = response.headers['Server-Timing']
+            assert all(f'{stage};dur=' in timing for stage in ('db', 'sign', 'server'))
+            assert 'bytes;desc="9"' in timing and 'trace;desc=' in timing
+            assert 'signed' not in timing
+        else:
+            assert "Server-Timing" not in response.headers
         assert response.mimetype == 'video/mp4'
         assert response.get_data() == b'cut-video'
         response.close()

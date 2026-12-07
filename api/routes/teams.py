@@ -8,6 +8,7 @@ from dataclass.clips import Clip, ClipPlayer
 from dataclass.games import Game
 from dataclass.players import Player
 from dataclass.teams import Team
+from time import perf_counter
 from routes.engine import connect
 from routes.players import serve_clip_row
 from utils.labels import extract_attributes
@@ -210,6 +211,7 @@ def list_game_clips(team_id, game_id):
 
 @bp.get('/api/teams/<int:team_id>/games/<int:game_id>/clips/<int:clip_id>')
 def serve_game_clip(team_id, game_id, clip_id):
+    started = perf_counter()
     session, error = connect()
     if error:
         return error
@@ -223,6 +225,6 @@ def serve_game_clip(team_id, game_id, clip_id):
                 or_(Game.home_team_id == team_id, Game.away_team_id == team_id),
             )
         ).first()
-        # serve_clip_row still reads a 3-item row: start, end, film key.
-        row = None if pair is None else (pair[0].video_start_s, pair[0].video_end_s, pair[1].s3_key)
-    return serve_clip_row(row, clip_id)
+        row = None if pair is None else (pair[0].video_start_s, pair[0].video_end_s, pair[1].s3_key,
+                                        pair[1].video_codec, pair[1].audio_codec)
+    return serve_clip_row(row, clip_id, started)

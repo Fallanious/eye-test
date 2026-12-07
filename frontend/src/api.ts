@@ -1,3 +1,4 @@
+import { clipTimingEnabled } from './clipTiming';
 import type { ScheduledGame, BrowserPlayer, PlayerLibrary, PlayerClipPage, TeamGame, BrowserTeam, GameClipPage } from "./types";
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '');
 async function fetchJSON<T>(url: string, init?: RequestInit): Promise<T> {
@@ -30,7 +31,7 @@ export async function fetchPlayerClips(playerId: number, page?: { cursor?: numbe
 }
 
 export function playerClipUrl(playerId: number, clipId: number): string {
-  return `${BASE}/api/players/${playerId}/clips/${clipId}`;
+  return `${BASE}/api/players/${playerId}/clips/${clipId}${clipTimingEnabled ? '?clipTiming=1' : ''}`;
 }
 
 
@@ -63,5 +64,5 @@ export function fetchGameClips(teamId: number, gameId: number, categories: strin
   return fetchJSON<GameClipPage>(`/api/teams/${teamId}/games/${gameId}/clips?${params}`, { signal });
 }
 export function gameClipUrl(teamId: number, gameId: number, clipId: number) {
-  return `${BASE}/api/teams/${teamId}/games/${gameId}/clips/${clipId}`;
+  return `${BASE}/api/teams/${teamId}/games/${gameId}/clips/${clipId}${clipTimingEnabled ? '?clipTiming=1' : ''}`;
 }

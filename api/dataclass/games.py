@@ -32,6 +32,9 @@ class Game(Base):
     home_team_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("teams.id"))
     away_team_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("teams.id"))
     s3_key: Mapped[str | None] = mapped_column(Text, default=None)
+    # Missing video means unprobed. With known video, null audio means silent.
+    video_codec: Mapped[str | None] = mapped_column(Text, default=None)
+    audio_codec: Mapped[str | None] = mapped_column(Text, default=None)
     duration_s: Mapped[Decimal | None] = mapped_column(Numeric(9, 3), default=None)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), init=False, server_default=func.now()
