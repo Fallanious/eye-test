@@ -86,10 +86,13 @@ def test_limit_storage_failure_fails_closed(tmp_path):
     assert response.status_code == 503
 
 
-def test_database_guards_are_set_before_queries(tmp_path, monkeypatch):
+def test_non_psycopg_database_guards_are_set_before_queries(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL_SQLALCHEMY", "unused")
     calls = []
     class Connection:
+        def get_bind(self):
+            from types import SimpleNamespace
+            return SimpleNamespace(dialect=SimpleNamespace(driver="other"))
         def execute(self, sql):
             calls.append(str(sql))
     connection = Connection()
@@ -105,7 +108,7 @@ def test_database_guard_failure_closes_connection(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL_SQLALCHEMY", "unused")
     class Connection:
         closed = False
-        def execute(self, sql):
+        def get_bind(self):
             raise RuntimeError('setup failed')
         def close(self):
             self.closed = True

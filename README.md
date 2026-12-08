@@ -111,3 +111,17 @@ The CLIP uploader saves the first video and audio codec names on upload or repla
 A known video codec with null audio means silent film. Playback uses these fields
 and reports zero probe time. Missing video metadata falls back to the original
 remote probe until backfilled. Playback sessions remain read-only.
+
+### Database request latency
+
+The shared read-only session uses Psycopg pipelines and the existing SQLAlchemy
+pool. Each buffered query sends BEGIN READ ONLY, the local eight-second timeout,
+the parameterized query and ROLLBACK together. Each query has its own transaction.
+Routes with dependent queries still need a round trip for each result. Use a
+separate session for work requiring a transaction across statements or bulk writes.
+
+Run `.venv/bin/python scripts/benchmark_db.py` with `DATABASE_URL_SQLALCHEMY`
+configured and a populated database. It alternates the previous sequential setup
+and the current implementation, checks matching results, and reports warm median
+and p95 times. Playback measurements stop before S3 signing and video extraction.
+Run from the API hosting region to estimate deployed latency.

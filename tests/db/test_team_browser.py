@@ -148,3 +148,22 @@ def test_schedule_merges_feed_and_catalog_by_matchup(client, postgres_url, monke
     fallback = client.get('/api/games?date=2026-01-01').json
     assert fallback['incomplete'] and fallback['games'][0]['id'] == 1
     assert client.get('/api/games?date=invalid').status_code == 400
+
+
+def test_pipeline_guards_and_pool_recovery(client):
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from routes.engine import connect
+
+    for fail in (True, False):
+        session, error = connect()
+        assert error is None
+        with session:
+            for _ in range(2):
+                assert session.scalar(text("SHOW transaction_read_only")) == "on"
+                assert session.scalar(text("SHOW statement_timeout")) == "8s"
+                assert session.scalar(text("SELECT :value"), {"value": "bound"}) == "bound"
+            if fail:
+                with pytest.raises(DBAPIError) as exc:
+                    session.execute(text("DELETE FROM teams WHERE false"))
+                assert exc.value.orig.sqlstate == "25006"
