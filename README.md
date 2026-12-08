@@ -125,3 +125,17 @@ configured and a populated database. It alternates the previous sequential setup
 and the current implementation, checks matching results, and reports warm median
 and p95 times. Playback measurements stop before S3 signing and video extraction.
 Run from the API hosting region to estimate deployed latency.
+
+### Measuring remote clip extraction
+
+Run `.venv/bin/python scripts/benchmark_clip_cut.py 50029 50404` with existing
+clip IDs, database access, S3 credentials and FFmpeg. Run it near the deployed
+API to capture representative storage latency. It reads the original film by
+HTTP range and writes only temporary clips. Times are cumulative milliseconds
+from launching FFmpeg. GET offsets are bytes. Trace markers vary by FFmpeg build.
+The interval before the second GET includes opening the container and reading
+its index. The interval after faststart includes MP4 finalization and process exit.
+
+Add `--compare` to test four input options in randomized order and verify that
+the resulting files match the baseline byte for byte. This performs five cuts
+per clip and uses S3 bandwidth. No playback settings change.

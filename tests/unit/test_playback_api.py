@@ -43,9 +43,8 @@ def test_invalid_clip_never_signs_or_cuts(tmp_path, monkeypatch, row, status):
 @pytest.mark.parametrize('query,disposition', [('', 'inline'), ('?download=1', 'attachment')])
 @pytest.mark.parametrize("server,requested", [(False, False), (False, True), (True, False), (True, True)])
 def test_playback_returns_only_cut_and_cleans_up(tmp_path, monkeypatch, query, disposition, server, requested, capsys):
-    monkeypatch.delenv("EYE_TEST_CLIP_TIMING", raising=False)
-    if server:
-        monkeypatch.setenv("EYE_TEST_CLIP_TIMING", "1")
+    # Explicitly override any local .env value loaded by create_app.
+    monkeypatch.setenv("EYE_TEST_CLIP_TIMING", "1" if server else "0")
     if requested:
         query += ("&" if query else "?") + "clipTiming=1"
     enabled = server and requested
