@@ -23,7 +23,6 @@ function PlayerSkeleton({ index }: { index: number }) {
   return (
     <div className="pb-card pb-skeleton-card" style={{ '--loading-delay': `${(index % 3) * 0.16}s` } as CSSProperties}>
       <div className="pb-info">
-        <div className="pb-portrait pb-skeleton" />
         <div className="pb-copy">
           <div className="pb-skeleton pb-skeleton-line" />
           <div className="pb-skeleton pb-skeleton-line" />
@@ -34,20 +33,10 @@ function PlayerSkeleton({ index }: { index: number }) {
   );
 }
 
-function PlayerCard({ player, broken, onBroken }: {
-  player: BrowserPlayer;
-  broken: boolean;
-  onBroken: () => void;
-}) {
+function PlayerCard({ player }: { player: BrowserPlayer }) {
   const color = player.team ? teamColors(player.team)[0] : undefined;
   return (
     <div className="pb-info" style={{ '--player-color': color || '#242426' } as CSSProperties}>
-      <div className="pb-portrait">
-        {(!player.headshot_url || broken) && <span className="pb-initials">{player.full_name.split(' ').slice(0, 2).map(name => name[0]).join('')}</span>}
-        {player.headshot_url && !broken && (
-          <img src={player.headshot_url} alt="" referrerPolicy="no-referrer" onError={onBroken} />
-        )}
-      </div>
       <div className="pb-copy">
         {player.team && <span className="pb-abbr" style={{ color }}>{player.team}</span>}
         <strong>{player.full_name}</strong>
@@ -72,8 +61,6 @@ function PlayerLibrary() {
   const library = usePlayerLibrary(params.get('q') || '', params.get('team') || '');
   const archive = library.season ? `${library.season} archive` : '';
   const playersEndRef = useRef<HTMLDivElement>(null);
-  const [broken, setBroken] = useState<Record<number, boolean>>({});
-  const markBroken = (id: number) => setBroken(prev => ({ ...prev, [id]: true }));
 
   const { hasMore: morePlayers, loadMore: loadMorePlayers } = library;
   useEffect(() => {
@@ -131,7 +118,7 @@ function PlayerLibrary() {
           return <LoadingCrossfade key={index} ready={!!player} preview={<PlayerSkeleton index={index} />}>
             {player && <Link className="pb-card" style={cardColors(player.team)} to={{ pathname: `/players/${player.id}`, search: params.toString() }} onClick={() => window.scrollTo({ top: 0 })}>
               <span className="pb-card-layer" aria-hidden="true" />
-              <PlayerCard player={player} broken={!!broken[player.id]} onBroken={() => markBroken(player.id)} />
+              <PlayerCard player={player} />
             </Link>}
           </LoadingCrossfade>;
         })}
@@ -155,8 +142,6 @@ function PlayerDetail({ id }: { id: number }) {
   const clips = usePlayerClips(id, role, clutch);
   const queueRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLLIElement>(null);
-  const [broken, setBroken] = useState<Record<number, boolean>>({});
-  const markBroken = (id: number) => setBroken(prev => ({ ...prev, [id]: true }));
 
   const { hasMore: moreClips, loadMore: loadMoreClips } = clips;
   useEffect(() => {
@@ -194,7 +179,7 @@ function PlayerDetail({ id }: { id: number }) {
       {back}
       <div className="pb-card pb-selected" style={cardColors(selected.team)} aria-label={`${selected.full_name} selected player`}>
         <span className="pb-card-layer" aria-hidden="true" />
-        <PlayerCard player={selected} broken={!!broken[selected.id]} onBroken={() => markBroken(selected.id)} />
+        <PlayerCard player={selected} />
       </div>
       <div className="pb-types tb-categories" role="group" aria-label="Filter player plays by category">
         <button aria-pressed={clutch} className={clutch ? 'active' : ''} onClick={() => update({ clutch: clutch ? '' : '1' })}>Clutch</button>

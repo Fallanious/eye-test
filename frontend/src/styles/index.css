@@ -340,34 +340,6 @@ main {
   background: transparent;
 }
 
-.pb-portrait {
-  width: 66px;
-  height: 76px;
-  flex: 0 0 66px;
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  overflow: hidden;
-  background: transparent;
-  border-radius: 4px;
-}
-
-.pb-portrait img {
-  height: 100%;
-  width: 100%;
-  object-fit: cover;
-  object-position: top;
-  mix-blend-mode: multiply;
-}
-
-.pb-initials {
-  align-self: center;
-  font-size: 20px;
-  color: #72757e;
-  font-weight: 600;
-}
-
 .pb-info {
   display: flex;
   align-items: center;
@@ -418,10 +390,6 @@ main {
   z-index: 3;
   border-radius: var(--radius-card);
   transition: transform .18s ease, box-shadow .18s ease;
-}
-
-:is(button, a).pb-card .pb-portrait {
-  border-radius: var(--radius-card);
 }
 
 :is(button, a).pb-card:focus-visible::before {
@@ -560,25 +528,12 @@ main {
   z-index: 3;
   transform: translateY(-4px);
   box-shadow: 0 6px 12px rgba(23, 23, 25, .1);
-  min-height: 168px;
   border: 0;
   border-bottom: 1px solid #dedfe5;
   border-radius: var(--radius-card);
-  padding: 16px 8px;
+  padding: 20px;
   background: color-mix(in srgb, var(--player-color) 5%, #fafafa);
   gap: 16px;
-}
-
-.pb-selected .pb-portrait {
-  width: 112px;
-  height: 136px;
-  flex-basis: 112px;
-  border-radius: var(--radius-card);
-  background: transparent;
-}
-
-.pb-selected .pb-initials {
-  color: var(--player-color);
 }
 
 .pb-selected .pb-abbr {
@@ -1031,7 +986,7 @@ main {
 /* Reserve room for the 18px left / 14px down hover spread without reflow. */
 .pb-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px;
+  gap: 22px 32px;
 }
 
 .pb-grid .pb-card {
@@ -1039,25 +994,12 @@ main {
 }
 
 .pb-grid .pb-info {
-  min-height: 168px;
   border: 0;
   border-bottom: 1px solid #d6d1c9;
   border-radius: var(--radius-card);
-  padding: 16px 8px;
+  padding: 20px;
   background: var(--page-surface);
   gap: 16px;
-}
-
-.pb-grid .pb-portrait {
-  width: 112px;
-  height: 136px;
-  flex-basis: 112px;
-  border-radius: var(--radius-card);
-  background: transparent;
-}
-
-.pb-grid .pb-initials {
-  color: var(--player-color);
 }
 
 .pb-grid .pb-info strong {
@@ -1090,10 +1032,6 @@ main {
 .pb-grid :is(button, a).pb-card:hover .pb-view-film,
 .pb-grid :is(button, a).pb-card:focus-visible .pb-view-film {
   opacity: 1;
-}
-
-.pb-grid .pb-skeleton-card .pb-portrait {
-  background: #c3bcb2;
 }
 
 @media (max-width: 900px) {
