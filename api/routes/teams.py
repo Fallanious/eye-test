@@ -29,7 +29,7 @@ def team_involved(team_id):
     linked_player = (
         select(ClipPlayer.clip_id)
         .join(Player, Player.id == ClipPlayer.player_id)
-        .where(ClipPlayer.clip_id == Clip.id, Player.team_id == team_id)
+        .where(ClipPlayer.clip_id == Clip.id, or_(Player.team_id == team_id, Player.g_league_team_id == team_id))
         .exists()
     )
     return or_(Clip.team_id == team_id, and_(Clip.team_id.is_(None), linked_player))
@@ -133,7 +133,7 @@ def list_game_players(team_id, game_id):
         .order_by(Player.full_name, Player.id)
     )
     if scope == 'team':
-        roster = roster.where(Player.team_id == team_id, or_(Clip.team_id == team_id, Clip.team_id.is_(None)))
+        roster = roster.where(or_(Player.team_id == team_id, Player.g_league_team_id == team_id), or_(Clip.team_id == team_id, Clip.team_id.is_(None)))
     with session:
         if session.scalar(game_for_team(team_id, game_id)) is None:
             return jsonify(error='Game not found for this team.'), 404
@@ -182,7 +182,7 @@ def list_game_clips(team_id, game_id):
         links = select(ClipPlayer.clip_id).where(
             ClipPlayer.clip_id == Clip.id, ClipPlayer.player_id.in_(player_ids))
         if scope == 'team':
-            links = links.join(Player, Player.id == ClipPlayer.player_id).where(Player.team_id == team_id)
+            links = links.join(Player, Player.id == ClipPlayer.player_id).where(or_(Player.team_id == team_id, Player.g_league_team_id == team_id))
         statement = statement.where(links.exists())
     if scope == 'team':
         statement = statement.where(team_involved(team_id))

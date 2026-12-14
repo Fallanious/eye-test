@@ -30,6 +30,8 @@ def test_player_maps_the_players_table():
         "position",
         "headshot_url",
         "team_id",
+        "nba_person_id",
+        "g_league_team_id",
     ]
     assert columns["id"].primary_key
     assert columns["bbref_id"].unique

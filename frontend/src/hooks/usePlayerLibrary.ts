@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchPlayerLibrary } from '../api';
 import type { BrowserPlayer } from '../types';
 
-export function usePlayerLibrary(query: string, team: string) {
+export function usePlayerLibrary(query: string, team: string, league: string) {
   const [players, setPlayers] = useState<BrowserPlayer[]>([]);
   const [season, setSeason] = useState('');
-  const [teams, setTeams] = useState<string[] | null>(null);
+  const [teams, setTeams] = useState<{ code: string; name: string }[] | null>(null);
   const [total, setTotal] = useState(0);
   const [cursor, setCursor] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -33,12 +33,12 @@ export function usePlayerLibrary(query: string, team: string) {
     setError('');
     remember(null);
     const timer = window.setTimeout(() => {
-    fetchPlayerLibrary({ q: query.trim(), team })
+    fetchPlayerLibrary({ league, q: query.trim(), team })
       .then(data => {
         if (requestId.current !== token) return;
         setPlayers(data.players);
         setSeason(data.season);
-        setTeams(data.teams);
+        setTeams(data.teams.map(code => ({ code, name: data.team_names[code] })));
         setTotal(data.total);
         remember(data.cursor);
       })
@@ -49,7 +49,7 @@ export function usePlayerLibrary(query: string, team: string) {
       .finally(() => { if (requestId.current === token) setLoading(false); });
     }, 250);
     return () => { window.clearTimeout(timer); requestId.current += 1; };
-  }, [query, team]);
+  }, [query, team, league]);
 
   const loadMore = useCallback(async () => {
     const after = cursorRef.current;
@@ -58,7 +58,7 @@ export function usePlayerLibrary(query: string, team: string) {
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
-      const data = await fetchPlayerLibrary({ cursor: after, q: queryRef.current.trim(), team: teamRef.current });
+      const data = await fetchPlayerLibrary({ league, cursor: after, q: queryRef.current.trim(), team: teamRef.current });
       if (requestId.current !== token) return;
       setPlayers(prev => {
         const seen = new Set(prev.map(player => player.id));
@@ -75,7 +75,7 @@ export function usePlayerLibrary(query: string, team: string) {
         setLoadingMore(false);
       }
     }
-  }, []);
+  }, [league]);
 
   return {
     players,

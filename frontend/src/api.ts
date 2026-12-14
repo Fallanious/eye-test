@@ -8,17 +8,18 @@ async function fetchJSON<T>(url: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
-export async function fetchPlayerLibrary(page?: { cursor?: number | null; team?: string; q?: string }): Promise<PlayerLibrary> {
+export async function fetchPlayerLibrary(page?: { league?: string; cursor?: number | null; team?: string; q?: string }): Promise<PlayerLibrary> {
   const params = new URLSearchParams();
   if (page?.cursor) params.set('cursor', String(page.cursor));
+  if (page?.league) params.set('league_id', page.league);
   if (page?.team) params.set('team', page.team);
   if (page?.q) params.set('q', page.q);
   const query = params.toString();
   return fetchJSON(`/api/players${query ? `?${query}` : ''}`);
 }
 
-export function fetchPlayer(id: number, signal: AbortSignal) {
-  return fetchJSON<BrowserPlayer>(`/api/players/${id}`, { signal });
+export function fetchPlayer(id: number, signal: AbortSignal, league?: string) {
+  return fetchJSON<BrowserPlayer>(`/api/players/${id}${league ? `?league_id=${encodeURIComponent(league)}` : ''}`, { signal });
 }
 
 export async function fetchPlayerClips(playerId: number, page?: { cursor?: number | null; role?: string; clutch?: boolean }, signal?: AbortSignal): Promise<PlayerClipPage> {

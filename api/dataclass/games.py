@@ -11,6 +11,7 @@ from sqlalchemy import (
     Numeric,
     SmallInteger,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
@@ -23,14 +24,16 @@ class Game(Base):
     """One row of the games table. The database assigns id and created_at."""
 
     __tablename__ = "games"
-    __table_args__ = (CheckConstraint("home_team_id <> away_team_id"),)
+    __table_args__ = (CheckConstraint("home_team_id <> away_team_id"), UniqueConstraint("league_id", "source_game_id"))
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True, init=False)
-    bbref_id: Mapped[str] = mapped_column(Text, unique=True)
+    bbref_id: Mapped[str | None] = mapped_column(Text, unique=True)
     season: Mapped[str] = mapped_column(Text)
     game_date: Mapped[date] = mapped_column(Date)
     home_team_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("teams.id"))
     away_team_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("teams.id"))
+    league_id: Mapped[str] = mapped_column(Text, default="00", server_default="00")
+    source_game_id: Mapped[str | None] = mapped_column(Text, default=None)
     s3_key: Mapped[str | None] = mapped_column(Text, default=None)
     # Missing video means unprobed. With known video, null audio means silent.
     video_codec: Mapped[str | None] = mapped_column(Text, default=None)

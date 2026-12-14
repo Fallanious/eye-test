@@ -139,3 +139,16 @@ its index. The interval after faststart includes MP4 finalization and process ex
 Add `--compare` to test four input options in randomized order and verify that
 the resulting files match the baseline byte for byte. This performs five cuts
 per clip and uses S3 bandwidth. No playback settings change.
+
+### G League game and roster imports
+
+The shared database uses league `00` for NBA games and `20` for G League
+games. Apply migrations 003 and 004 once, in order. CLIP's downloader takes
+`--league-id 20 --game-id 2052600082`; that official ID names the film and
+the nba_api play-by-play JSON, and identifies the game on repeat uploads.
+
+Run `python src/import_g_league_rosters.py --apply` from CLIP to refresh current
+G League assignments. Without `--apply` it previews the database changes.
+Players share one identity across leagues. `nba_person_id` identifies the
+person in NBA Stats, and `g_league_team_id` records their current G League
+assignment. The importer preserves existing NBA team assignments and clip links.

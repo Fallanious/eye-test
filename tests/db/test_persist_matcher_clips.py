@@ -819,3 +819,50 @@ def test_other_neon_host_is_refused_before_connect():
             pbp_hash=digest,
             original_plays=stamped,
         )
+
+
+def test_g_league_upload_and_match_share_official_id(postgres_url):
+    import psycopg
+    from persist_matcher_clips import save_uploaded_game
+
+    _reset(postgres_url)
+    key = "2052600082"
+    identity = dict(database_url=postgres_url, league_id="20", source_game_id=key)
+    metadata = dict(game_date="2026-11-20", home_code="FIC", away_code="QAF",
+                    team_details={"FIC": ("Home", "One"), "QAF": ("Away", "Two")})
+    film = f"games/{key}.mp4"
+    parent = save_uploaded_game(**identity, **metadata, s3_key=film)
+    with psycopg.connect(postgres_url) as conn:
+        last_team_id = conn.execute("SELECT last_value FROM teams_id_seq").fetchone()
+    assert save_uploaded_game(**identity, **metadata, s3_key=film) == parent
+    with psycopg.connect(postgres_url) as conn:
+        assert conn.execute("SELECT last_value FROM teams_id_seq").fetchone() == last_team_id
+        conn.execute("""
+            INSERT INTO players (nba_person_id, full_name, first_name, last_name, g_league_team_id)
+            VALUES (42, 'A Test', 'A', 'Test', NULL),
+                   (43, 'J Jones', 'J', 'Jones', (SELECT home_team_id FROM games WHERE id=%s)),
+                   (44, 'K Jones', 'K', 'Jones', (SELECT away_team_id FROM games WHERE id=%s))
+        """, (parent, parent))
+
+    plays = [dict(_pad_slot(0), nba_game_id=key, nba_action_id=8, action_type="Made Shot",
+                  person_id=42, player="A. Test", description="Test Jump Shot (2 PTS) (Jones 1 AST)")]
+    digest = hashlib.sha256(json.dumps(plays).encode()).hexdigest()
+    stamped = stamp_original_play_indexes(plays)
+    matched = [_group(stamped)]
+    assert persist_matched_output(matched, **identity, pbp_hash=digest, original_plays=stamped)["inserted"] == 1
+    assert persist_matched_output(matched, **identity, pbp_hash=digest, original_plays=stamped)["noop"] == 1
+    with pytest.raises(PersistRefused, match="game ID"):
+        persist_matched_output(matched, **dict(identity, source_game_id="2052600083"),
+                               pbp_hash=digest, original_plays=stamped)
+    with psycopg.connect(postgres_url) as conn:
+        assert conn.execute("""
+            SELECT g.bbref_id, g.source_game_id, g.league_id, h.league_id, a.league_id
+            FROM clips c JOIN games g ON g.id = c.game_id
+            JOIN teams h ON h.id = g.home_team_id JOIN teams a ON a.id = g.away_team_id
+            WHERE g.id = %s
+        """, (parent,)).fetchall() == [(None, key, "20", "20", "20")]
+        assert conn.execute("SELECT count(*) FROM teams WHERE abbr = 'FIC'").fetchone() == (2,)
+        assert conn.execute("""
+            SELECT p.nba_person_id, cp.role FROM clip_players cp JOIN players p ON p.id=cp.player_id
+            ORDER BY p.nba_person_id
+        """).fetchall() == [(42, "shot"), (43, "assist")]

@@ -76,3 +76,6 @@ ALTER TABLE clips ADD COLUMN IF NOT EXISTS is_clutch boolean GENERATED ALWAYS AS
     AND abs((attributes->'pre_play_score'->>'away')::integer -
             (attributes->'pre_play_score'->>'home')::integer) <= 5
 ) STORED;
+
+\ir ../../migrations/003_game_leagues.sql
+\ir ../../migrations/004_g_league_rosters.sql

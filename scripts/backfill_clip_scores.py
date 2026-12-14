@@ -24,7 +24,7 @@ def main():
             migration = Path(__file__).resolve().parents[1] / "migrations/001_clutch.sql"
             conn.execute(migration.read_text())
         for game_id, name in conn.execute(
-            "SELECT DISTINCT g.id, g.bbref_id FROM games g JOIN clips c ON c.game_id=g.id ORDER BY 2"
+            "SELECT DISTINCT g.id, COALESCE(g.bbref_id, g.source_game_id) FROM games g JOIN clips c ON c.game_id=g.id ORDER BY 2"
         ).fetchall():
             digest, plays = load_pbp_source(args.source_dir / f"{name}.json")
             updates = []

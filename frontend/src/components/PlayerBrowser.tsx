@@ -11,7 +11,7 @@ import MobilePlays from './MobilePlays';
 import TeamPickerPreview from './TeamPickerPreview';
 import LoadingCrossfade from './LoadingCrossfade';
 
-import { teamName, teamColors, cardColors, TEAM_ALIASES } from '../teamTheme';
+import { teamColors, cardColors, TEAM_ALIASES } from '../teamTheme';
 
 import { PLAYER_FILTERS } from '../playLabels';
 
@@ -51,14 +51,16 @@ function PlayerCard({ player }: { player: BrowserPlayer }) {
 
 export default function PlayerBrowser() {
   const { playerId } = useParams();
-  if (playerId === undefined) return <PlayerLibrary />;
+  const { params } = useBrowseParams();
+  const league = params.get('league') === '20' ? '20' : '00';
+  if (playerId === undefined) return <PlayerLibrary key={league} league={league} />;
   const id = positiveId(playerId);
   return id ? <PlayerDetail key={id} id={id} /> : <p role="alert">Player not found.</p>;
 }
 
-function PlayerLibrary() {
+function PlayerLibrary({ league }: { league: string }) {
   const { params, update } = useBrowseParams();
-  const library = usePlayerLibrary(params.get('q') || '', params.get('team') || '');
+  const library = usePlayerLibrary(params.get('q') || '', params.get('team') || '', league);
   const archive = library.season ? `${library.season} archive` : '';
   const playersEndRef = useRef<HTMLDivElement>(null);
 
@@ -87,6 +89,14 @@ function PlayerLibrary() {
           <p>Browse clips by player.</p>
         </div>
       </header>
+      <div className="pb-types tb-categories" role="group" aria-label="Player league">
+        {([['00', 'NBA'], ['20', 'G League']] as const).map(([id, label]) => (
+          <button key={id} aria-pressed={league === id} className={league === id ? 'active' : ''}
+            onClick={() => { if (id !== league) update({ league: id === '00' ? '' : id, team: '' }); }}>
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="toolbar pb-toolbar">
         <input aria-label="Search players" placeholder="Search players…" value={library.query} onChange={event => update({ q: event.target.value }, true)} />
       </div>
@@ -96,17 +106,17 @@ function PlayerLibrary() {
             <span className="pb-card-layer" aria-hidden="true" />
             <span className="pb-info">All</span>
           </button>
-          {library.teams?.map(code => (
-            <button key={code} className="pb-team-tab pb-card" style={cardColors(code)} aria-pressed={library.team === code} aria-label={teamName(code)} title={teamName(code)} onClick={() => update({ team: code })}>
+          {library.teams?.map(({ code, name }) => (
+            <button key={code} className="pb-team-tab pb-card" style={cardColors(code)} aria-pressed={library.team === code} aria-label={name} title={name} onClick={() => update({ team: code })}>
               <span className="pb-card-layer" aria-hidden="true" />
-              <span className="pb-info">{TEAM_ALIASES[code] || code}</span>
+              <span className="pb-info">{(league === '00' && TEAM_ALIASES[code]) || code}</span>
             </button>
           ))}
         </div>
       </LoadingCrossfade>
       {library.team && <div className="pb-team-heading">
         <ClipStack className="pb-team-mark" colors={teamColors(library.team)} />
-        <h2>{teamName(library.team)}</h2>
+        <h2>{library.teams?.find(item => item.code === library.team)?.name || library.team}</h2>
         <span className="pb-team-rule" />
         <span role="status">{library.loading ? 'Loading…' : countLabel(library.total, 'player', 'players')}</span>
       </div>}
@@ -131,6 +141,7 @@ function PlayerLibrary() {
 
 function PlayerDetail({ id }: { id: number }) {
   const { params, update } = useBrowseParams();
+  const league = params.get('league') || '00';
   const role = PLAYER_FILTERS.find(item => item.role === params.get('role'))?.role || '';
   const mobile = usePhone();
   const clutch = params.get('clutch') === '1';
@@ -146,11 +157,11 @@ function PlayerDetail({ id }: { id: number }) {
   const { hasMore: moreClips, loadMore: loadMoreClips } = clips;
   useEffect(() => {
     const controller = new AbortController();
-    fetchPlayer(id, controller.signal).then(player => {
+    fetchPlayer(id, controller.signal, league).then(player => {
       if (!controller.signal.aborted) setSelected(player);
     }).catch(err => { if (!controller.signal.aborted) setError(err.message); });
     return () => controller.abort();
-  }, [id]);
+  }, [id, league]);
 
   useEffect(() => {
     const node = endRef.current;
@@ -163,7 +174,7 @@ function PlayerDetail({ id }: { id: number }) {
   }, [moreClips, clips.clips.length, loadMoreClips, selected, mobile]);
 
   const listParams = new URLSearchParams();
-  for (const key of ['team', 'q']) {
+  for (const key of ['league', 'team', 'q']) {
     const value = params.get(key);
     if (value) listParams.set(key, value);
   }

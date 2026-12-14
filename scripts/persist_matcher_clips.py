@@ -35,6 +35,7 @@ import json
 import os
 import re
 import unicodedata
+from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_EVEN
 from typing import Any, Mapping
@@ -276,10 +277,21 @@ def nba_season(game_date: str) -> str:
     return f"{start}-{str(start + 1)[-2:]}"
 
 
+def game_identity(league_id, bbref_id, source_game_id):
+    if league_id == "00" and not source_game_id and BBREF_ID_RE.fullmatch(bbref_id or ""):
+        return "bbref_id", bbref_id
+    if league_id == "20" and not bbref_id and re.fullmatch(r"20[0-9]{8}", source_game_id or ""):
+        return "source_game_id", source_game_id
+    raise PersistRefused("persist refused: expected an NBA Basketball-Reference id or official G League game ID")
+
+
 def save_uploaded_game(
     *,
     database_url: str,
-    bbref_id: str,
+    bbref_id: str | None = None,
+    league_id: str = "00",
+    source_game_id: str | None = None,
+    team_details: Mapping[str, tuple[str, str]] | None = None,
     game_date: str,
     home_code: str,
     away_code: str,
@@ -290,8 +302,8 @@ def save_uploaded_game(
 ) -> int:
     """Insert the game row for an uploaded film. A repeat upload updates the S3 key."""
     conn_params = assert_persist_ready(database_url)
-    if not BBREF_ID_RE.fullmatch(bbref_id or ""):
-        raise PersistRefused("persist refused: game bbref_id is not a Basketball-Reference id")
+    column, key = game_identity(league_id, bbref_id, source_game_id)
+    conflict = "bbref_id" if column == "bbref_id" else "league_id, source_game_id"
     if home_code == away_code:
         raise PersistRefused("persist refused: home and away team are the same")
     duration = None if duration_s is None else quantize_video_s(duration_s, field="duration_s")
@@ -300,16 +312,24 @@ def save_uploaded_game(
     with psycopg.connect(**conn_params) as conn:
         conn.autocommit = True
         with conn.transaction():
-            home = conn.execute("SELECT id FROM teams WHERE abbr = %s", (home_code,)).fetchone()
-            away = conn.execute("SELECT id FROM teams WHERE abbr = %s", (away_code,)).fetchone()
+            if league_id == "20" and team_details:
+                for abbr in sorted((home_code, away_code)):
+                    city, name = team_details[abbr]
+                    conn.execute(
+                        "INSERT INTO teams (league_id, abbr, city, name) SELECT %s, %s, %s, %s "
+                        "WHERE NOT EXISTS (SELECT 1 FROM teams WHERE league_id = %s AND abbr = %s) "
+                        "ON CONFLICT (league_id, abbr) DO NOTHING", (league_id, abbr, city, name, league_id, abbr)
+                    )
+            home = conn.execute("SELECT id FROM teams WHERE league_id = %s AND abbr = %s", (league_id, home_code)).fetchone()
+            away = conn.execute("SELECT id FROM teams WHERE league_id = %s AND abbr = %s", (league_id, away_code)).fetchone()
             if home is None or away is None:
                 raise PersistRefused("persist refused: team is not in the teams table")
             row = conn.execute(
-                """
+                f"""
                 INSERT INTO games (
-                  bbref_id, season, game_date, home_team_id, away_team_id, s3_key, duration_s, video_codec, audio_codec
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (bbref_id) DO UPDATE
+                  league_id, {column}, season, game_date, home_team_id, away_team_id, s3_key, duration_s, video_codec, audio_codec
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT ({conflict}) DO UPDATE
                   SET s3_key = EXCLUDED.s3_key,
                       duration_s = EXCLUDED.duration_s,
                       video_codec = EXCLUDED.video_codec,
@@ -317,7 +337,8 @@ def save_uploaded_game(
                 RETURNING id
                 """,
                 (
-                    bbref_id,
+                    league_id,
+                    key,
                     nba_season(game_date),
                     game_date,
                     home[0],
@@ -555,17 +576,64 @@ def _resolve_roster_player(conn, cache: dict[str, int | None], display: str, tea
     surname = name_key(last)
     candidates = conn.execute(
         "SELECT id, last_name FROM players WHERE left(first_name, 1) = %s "
-        "AND team_id IN (%s, %s)", (initial, *team_ids)
+        "AND (team_id IN (%s, %s) OR g_league_team_id IN (%s, %s))", (initial, *team_ids, *team_ids)
     )
     matches = [player_id for player_id, last_name in candidates if name_key(last_name) == surname]
     cache[display] = matches[0] if len(matches) == 1 else None
     return cache[display]
 
 
-def _link_clip_players(conn, cache, clip_id, description, game_date, team_ids, report) -> None:
-    """Write this clip's players before the next play is processed."""
-    for display, role in clip_player_roles(description):
-        player_id = _resolve_roster_player(conn, cache, display, team_ids)
+_NBA_ACTION_ROLES = {
+    "made shot": "shot", "missed shot": "shot", "free throw": "shot",
+    "rebound": "rebound", "turnover": "turnover", "foul": "foul",
+    "block": "block", "steal": "steal",
+}
+
+
+def _nba_game_players(conn, plays, team_ids):
+    """Index official actors and same-team assist candidates once for the game."""
+    people = {play["person_id"] for play in plays if play.get("person_id")}
+    players = conn.execute("""
+        SELECT p.id, p.nba_person_id, p.last_name, t.abbr
+        FROM players p LEFT JOIN teams t ON t.id = p.g_league_team_id
+        WHERE p.nba_person_id = ANY(%s) OR t.id IN (%s, %s)
+    """, (list(people), *team_ids))
+    by_person = {}
+    by_surname = defaultdict(set)
+    for player_id, person, surname, team in players:
+        if person:
+            by_person[person] = player_id
+        if team:
+            by_surname[team, name_key(surname)].add(player_id)
+    for play in plays:
+        # Actors in the source may already have left the current roster.
+        surname = (play.get("player") or "").partition(". ")[2]
+        if surname and play.get("team"):
+            by_surname[play["team"], name_key(surname)].add(by_person.get(play.get("person_id")))
+    return by_person, by_surname
+
+
+def _nba_player_links(event, by_person, by_surname):
+    action = (event.get("action_type") or "").lower()
+    role = _NBA_ACTION_ROLES.get(action)
+    description = event["description"]
+    if not action:
+        defensive = re.search(r"\b(BLOCK|STEAL)\b", description)
+        if defensive:
+            role = defensive[1].lower()
+    actor = by_person.get(event.get("person_id"))
+    if role and event.get("person_id"):
+        yield actor, role
+    assist = re.search(r"\(([^()]+) \d+ AST\)", description)
+    if role == "shot" and assist:
+        candidates = by_surname.get((event.get("team"), name_key(assist[1])), set())
+        candidates = candidates - {actor} if actor is not None else candidates
+        yield next(iter(candidates)) if len(candidates) == 1 else None, "assist"
+
+
+def _link_clip_players(conn, clip_id, links, game_date, report) -> None:
+    """Write this clip's resolved player IDs before the next play is processed."""
+    for player_id, role in links:
         if player_id is None:
             report["players_skipped"] += 1
             continue
@@ -584,14 +652,17 @@ def persist_matched_output(
     matched_plays: Any,
     *,
     database_url: str,
-    game_bbref_id: str,
+    game_bbref_id: str | None = None,
+    league_id: str = "00",
+    source_game_id: str | None = None,
     pbp_hash: str,
     original_plays: Any,
 ) -> dict[str, int]:
     """Insert matched original events. One transaction. Guard before connect."""
     conn_params = assert_persist_ready(database_url)
-    if not BBREF_ID_RE.fullmatch(game_bbref_id or ""):
-        raise PersistRefused("persist refused: game bbref_id is not a Basketball-Reference id")
+    column, key = game_identity(league_id, game_bbref_id, source_game_id)
+    if league_id == "20" and any(play.get("nba_game_id") != key for play in original_plays):
+        raise PersistRefused("persist refused: play-by-play game ID does not match the G League game")
     rows = expand_matched_groups(matched_plays)
     assert_rows_match_frozen_source(rows, original_plays, pbp_hash)
     canonical = canonical_group_indexes(original_plays)
@@ -614,18 +685,20 @@ def persist_matched_output(
         try:
             with conn.transaction():
                 game = conn.execute(
-                    """
+                    f"""
                     SELECT id, game_date, home_team_id, away_team_id
                     FROM games
-                    WHERE bbref_id = %s
+                    WHERE league_id = %s AND {column} = %s
                     FOR UPDATE
                     """,
-                    (game_bbref_id,),
+                    (league_id, key),
                 ).fetchone()
                 if game is None:
                     raise PersistRefused("persist refused: parent game is missing")
                 game_id, game_date, home_team_id, away_team_id = game
                 roster_cache: dict[str, int | None] = {}
+                team_ids = (home_team_id, away_team_id)
+                nba_players = _nba_game_players(conn, original_plays, team_ids) if league_id == "20" else None
                 _ensure_game_play_unique(conn)
 
                 existing_rows = conn.execute(
@@ -706,15 +779,15 @@ def persist_matched_output(
                             )
                         report["noop"] += 1
                         clip_id = existing["id"]
-                    _link_clip_players(
-                        conn,
-                        roster_cache,
-                        clip_id,
-                        row["description"],
-                        game_date,
-                        (home_team_id, away_team_id),
-                        report,
-                    )
+                    if nba_players is not None:
+                        event = original_plays[row["play_index"]]
+                        links = _nba_player_links(event, *nba_players)
+                    else:
+                        links = (
+                            (_resolve_roster_player(conn, roster_cache, display, team_ids), role)
+                            for display, role in clip_player_roles(row["description"])
+                        )
+                    _link_clip_players(conn, clip_id, links, game_date, report)
         except UniqueViolation as exc:
             raise PersistRefused("persist refused: concurrent write conflict") from exc
     return report

@@ -171,7 +171,12 @@ def get_player(player_id):
         player = session.scalar(player_cards(select(Player).where(Player.id == player_id)))
         if player is None:
             return jsonify(error="Player not found."), 404
-        return jsonify(player.to_dict())
+        card = player.to_dict()
+        league = request.args.get('league_id')
+        if league in ('00', '20'):
+            team_id = player.g_league_team_id if league == '20' else player.team_id
+            card['team'] = session.scalar(select(Team.abbr).where(Team.id == team_id, Team.league_id == league)) or ''
+        return jsonify(card)
 
 
 @bp.route("/api/players")
@@ -181,12 +186,29 @@ def list_players():
         cursor, team, query = player_page_request(request.args)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
+    league = request.args.get('league_id')
+    if league is not None and league not in ('00', '20'):
+        return jsonify(error="Invalid league"), 400
     session, error = connect()
     if error:
         return error
-    catalog = select(Player).outerjoin(Player.team)
-    if team:
-        catalog = catalog.where(Team.abbr == team)
+    if league:
+        roster_team = Player.g_league_team_id if league == '20' else Player.team_id
+        roster = select(Team.id).where(Team.league_id == league)
+        if team:
+            catalog = select(Player).where(roster_team.in_(roster.where(Team.abbr == team)))
+        else:
+            film_players = (select(ClipPlayer.player_id)
+                .join(Clip, Clip.id == ClipPlayer.clip_id)
+                .join(Game, Game.id == Clip.game_id)
+                .where(Game.league_id == league).correlate(None))
+            catalog = select(Player).where(or_(roster_team.in_(roster), Player.id.in_(film_players)))
+    else:
+        catalog = select(Player).outerjoin(Player.team)
+    if team and not league:
+        catalog = catalog.where(or_(Team.abbr == team, Player.g_league_team_id.in_(
+            select(Team.id).where(Team.abbr == team).correlate(None)
+        )))
     if query:
         catalog = catalog.where(Player.full_name.ilike(_like(query), escape="\\"))
     order = (Player.full_name, Player.id)
@@ -216,11 +238,21 @@ def list_players():
         seasons = [season_label(value) for value in session.scalars(
             select(Game.season).join(Clip, Clip.game_id == Game.id).distinct().order_by(Game.season)
         )]
-        teams = session.scalars(select(Team.abbr).distinct().order_by(Team.abbr)).all()
+        roster_teams = session.execute(
+            select(Team.id, Team.abbr, Team.city, Team.name)
+            .where(Team.league_id == (league or '00')).order_by(Team.abbr)
+        ).all()
+        team_codes = {t.id: t.abbr for t in roster_teams}
+        team_names = {t.abbr: ' '.join(filter(None, (t.city, t.name))) or t.abbr for t in roster_teams}
         page = rows[:CLIP_PAGE]
+        players = [player.to_dict() for player in page]
+        if league:
+            for card, player in zip(players, page):
+                team_id = player.g_league_team_id if league == '20' else player.team_id
+                card['team'] = team_codes.get(team_id, '')
         return jsonify(
             season=seasons[0] if len(seasons) == 1 else "",
-            seasons=seasons, teams=teams, players=[player.to_dict() for player in page],
+            seasons=seasons, teams=list(team_codes.values()), team_names=team_names, players=players,
             cursor=page[-1].id if len(rows) > CLIP_PAGE else None, total=total,
         )
 

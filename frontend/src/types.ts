@@ -1,6 +1,6 @@
 export interface BrowserPlayer {
   id: number;
-  bbref_id: string;
+  bbref_id: string | null;
   full_name: string;
   position: string;
   headshot_url: string | null;
@@ -13,6 +13,7 @@ export interface PlayerLibrary {
   season: string;
   seasons: string[];
   teams: string[];
+  team_names: Record<string, string>;
   players: BrowserPlayer[];
   cursor: number | null;
   total: number;
@@ -41,7 +42,7 @@ export interface PlayerClip {
   duration_label: string;
   video_start_s: number;
   video_end_s: number;
-  bbref_id: string;
+  bbref_id: string | null;
   game_date: string;
   season: string;
   matchup: string;

@@ -17,14 +17,16 @@ class Player(Base):
     __tablename__ = "players"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True, init=False)
-    bbref_id: Mapped[str] = mapped_column(Text, unique=True)
+    bbref_id: Mapped[str | None] = mapped_column(Text, unique=True)
     full_name: Mapped[str] = mapped_column(Text)
     first_name: Mapped[str] = mapped_column(Text)
     last_name: Mapped[str] = mapped_column(Text)
     position: Mapped[str | None] = mapped_column(Text, default=None)
     headshot_url: Mapped[str | None] = mapped_column(Text, default=None)
     team_id: Mapped[int | None] = mapped_column(SmallInteger, ForeignKey("teams.id"), default=None)
-    team: Mapped[Team | None] = relationship("Team", back_populates="players", default=None)
+    nba_person_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, default=None)
+    g_league_team_id: Mapped[int | None] = mapped_column(SmallInteger, ForeignKey("teams.id"), default=None)
+    team: Mapped[Team | None] = relationship("Team", foreign_keys=[team_id], back_populates="players", default=None)
     clips: Mapped[int | None] = query_expression()
     games: Mapped[int | None] = query_expression()
 
