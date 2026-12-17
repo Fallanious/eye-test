@@ -79,3 +79,4 @@ ALTER TABLE clips ADD COLUMN IF NOT EXISTS is_clutch boolean GENERATED ALWAYS AS
 
 \ir ../../migrations/003_game_leagues.sql
 \ir ../../migrations/004_g_league_rosters.sql
+\ir ../../migrations/005_player_jersey_number.sql

@@ -28,6 +28,8 @@ def catalog(monkeypatch, request):
             (4, 'd', 'Delta', 'PG', NULL, 1),
             (5, 'e', 'Echo', 'SG', NULL, 1),
             (6, 'f', 'Foxtrot', 'PF', NULL, 1);
+        ALTER TABLE players ADD COLUMN jersey_number TEXT;
+        UPDATE players SET jersey_number = '00' WHERE id = 1;
         ALTER TABLE players ADD COLUMN nba_person_id INTEGER;
         ALTER TABLE players ADD COLUMN g_league_team_id INTEGER;
         ALTER TABLE players ADD COLUMN first_name TEXT;
@@ -60,6 +62,9 @@ def test_catalog_includes_zero_clip_players_and_empty_teams(catalog):
     data = response.get_json()
     assert data['teams'] == ['BOS', 'LAL', 'NYK']
     assert data['total'] == 6
+    assert data['players'][0]['jersey_number'] == '00'
+    assert data['players'][1]['jersey_number'] is None
+    assert catalog.get('/api/players/1').get_json()['jersey_number'] == '00'
     assert [(p['full_name'], p['clips'], p['games']) for p in data['players']] == [
         ('Alpha', 2, 1), ('Bravo', 0, 0), ('Charlie', 0, 0),
         ('Delta', 0, 0), ('Echo', 2, 1), ('Foxtrot', 1, 1)]
