@@ -6,12 +6,13 @@ import { usePhone } from '../hooks/usePhone';
 import { usePlayerClips } from '../hooks/usePlayerClips';
 import { usePlayerLibrary } from '../hooks/usePlayerLibrary';
 import type { BrowserPlayer } from '../types';
-import ClipStack from './ClipStack';
+import PlayerIdentity from './PlayerIdentity';
+import TeamNameBlock from './TeamNameBlock';
 import MobilePlays from './MobilePlays';
 import TeamPickerPreview from './TeamPickerPreview';
 import LoadingCrossfade from './LoadingCrossfade';
 
-import { teamColors, cardColors, TEAM_ALIASES } from '../teamTheme';
+import { cardColors, TEAM_ALIASES } from '../teamTheme';
 
 import { PLAYER_FILTERS } from '../playLabels';
 
@@ -27,22 +28,6 @@ function PlayerSkeleton({ index }: { index: number }) {
           <div className="pb-skeleton pb-skeleton-line" />
           <div className="pb-skeleton pb-skeleton-line" />
           <div className="pb-skeleton pb-skeleton-line" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PlayerCard({ player }: { player: BrowserPlayer }) {
-  const color = player.team ? teamColors(player.team)[0] : undefined;
-  return (
-    <div className="pb-info" style={{ '--player-color': color || '#242426' } as CSSProperties}>
-      <div className="pb-copy">
-        {player.team && <span className="pb-abbr" style={{ color }}>{player.team}</span>}
-        <strong>{player.full_name}</strong>
-        <div className="pb-meta">{[player.position, countLabel(player.games, 'game', 'games')].filter(Boolean).join(' · ')}</div>
-        <div className="pb-bottom">
-          <span>{countLabel(player.clips, 'clip', 'clips')}</span>
         </div>
       </div>
     </div>
@@ -103,20 +88,17 @@ function PlayerLibrary({ league }: { league: string }) {
       <LoadingCrossfade ready={library.teams !== null || !library.loading} preview={<TeamPickerPreview filters />}>
         <div className="pb-team-tabs" role="group" aria-label="Browse by team">
           <button className="pb-team-tab pb-card" style={cardColors('')} aria-pressed={!library.team} onClick={() => update({ team: '' })}>
-            <span className="pb-card-layer" aria-hidden="true" />
             <span className="pb-info">All</span>
           </button>
           {library.teams?.map(({ code, name }) => (
             <button key={code} className="pb-team-tab pb-card" style={cardColors(code)} aria-pressed={library.team === code} aria-label={name} title={name} onClick={() => update({ team: code })}>
-              <span className="pb-card-layer" aria-hidden="true" />
               <span className="pb-info">{(league === '00' && TEAM_ALIASES[code]) || code}</span>
             </button>
           ))}
         </div>
       </LoadingCrossfade>
       {library.team && <div className="pb-team-heading">
-        <ClipStack className="pb-team-mark" colors={teamColors(library.team)} />
-        <h2>{library.teams?.find(item => item.code === library.team)?.name || library.team}</h2>
+        <h2><TeamNameBlock team={library.team} name={library.teams?.find(item => item.code === library.team)?.name} /></h2>
         <span className="pb-team-rule" />
         <span role="status">{library.loading ? 'Loading…' : countLabel(library.total, 'player', 'players')}</span>
       </div>}
@@ -127,8 +109,7 @@ function PlayerLibrary({ league }: { league: string }) {
           const player = library.players[index];
           return <LoadingCrossfade key={index} ready={!!player} preview={<PlayerSkeleton index={index} />}>
             {player && <Link className="pb-card" style={cardColors(player.team)} to={{ pathname: `/players/${player.id}`, search: params.toString() }} onClick={() => window.scrollTo({ top: 0 })}>
-              <span className="pb-card-layer" aria-hidden="true" />
-              <PlayerCard player={player} />
+              <PlayerIdentity player={player} />
             </Link>}
           </LoadingCrossfade>;
         })}
@@ -178,87 +159,89 @@ function PlayerDetail({ id }: { id: number }) {
     const value = params.get(key);
     if (value) listParams.set(key, value);
   }
-  const back = <Link className="pb-back" to={{ pathname: '/players', search: listParams.toString() }}>Back</Link>;
+  const back = <Link className="pb-back" to={{ pathname: '/players', search: listParams.toString() }}>Back to players</Link>;
   if (!selected) return <>{back}{error ? <p role="alert">{error}</p> : <p role="status">Loading player…</p>}</>;
-  if (mobile) return <>
+  const active = clips.clips.find(clip => clip.id === clipId && (!clipRole || clipRole === clip.role));
+  const identity = <header className="pb-selected">
     {back}
+    <PlayerIdentity player={selected} heading />
+  </header>;
+  if (mobile) return <>
+    {identity}
     <MobilePlays player={selected} queue={clips} role={role} clutch={clutch} endRef={endRef} />
   </>;
-  const playerColor = selected.team ? teamColors(selected.team)[0] : '#242426';
   return (
-    <>
-      {back}
-      <div className="pb-card pb-selected" style={cardColors(selected.team)} aria-label={`${selected.full_name} selected player`}>
-        <span className="pb-card-layer" aria-hidden="true" />
-        <PlayerCard player={selected} />
-      </div>
-      <div className="pb-types tb-categories" role="group" aria-label="Filter player plays by category">
-        <button aria-pressed={clutch} className={clutch ? 'active' : ''} onClick={() => update({ clutch: clutch ? '' : '1' })}>Clutch</button>
-        {PLAYER_FILTERS.map(item => (
-          <button key={item.label} aria-pressed={role === item.role} className={role === item.role ? 'active' : ''} onClick={() => { update({ role: item.role }); if (queueRef.current) queueRef.current.scrollTop = 0; }}>{item.label}</button>
-        ))}
-      </div>
-      <div className="pb-session" style={{ '--player-color': playerColor } as CSSProperties}>
-        <section className="pb-preview" aria-label="Film preview">
-          <PlayerPreview key={clipId} player={selected} clipId={clipId} attempt={attempt} />
-        </section>
-        <section className="pb-plays" aria-label="Player plays">
-          <div className="pb-queue-head">
-            <div className="pb-plays-head">
-              <h2>Plays</h2>
-              <span role="status">{clips.loading ? 'Loading plays…' : !role && !clutch ? countLabel(selected.clips, 'clip', 'clips') : ''}</span>
-            </div>
+    <div className="pb-session player-session">
+      {identity}
+      <section className="pb-preview" aria-label="Film preview">
+        <PlayerPreview key={clipId} player={selected} clipId={clipId} attempt={attempt} />
+        {active && <div className="pb-now">
+          <h2>{active.description}</h2>
+          <p>{active.matchup} · {active.period > 4 ? `OT${active.period - 4}` : `Q${active.period}`} · {active.game_clock}</p>
+        </div>}
+      </section>
+      <section className="pb-plays" aria-label="Player plays">
+        <div className="pb-queue-head">
+          <div className="pb-plays-head">
+            <h2>Plays</h2>
+            <span role="status">{clips.loading ? 'Loading plays…' : !role && !clutch ? countLabel(selected.clips, 'clip', 'clips') : ''}</span>
           </div>
-          <div className="pb-queue-scroll" ref={queueRef}>
-            {clips.error && <p role="alert" className="notice">{clips.error}</p>}
-            <ul className="pb-list">
-              {clips.loading && !clips.clips.length && Array.from({ length: 5 }, (_, index) => (
-                <li key={`loading-${index}`} aria-hidden="true">
-                  <div className="pb-row pb-skeleton-row" style={{ '--loading-delay': `${index * 0.12}s` } as CSSProperties}>
-                    <div>
-                      <div className="pb-skeleton pb-skeleton-line" />
-                      <div className="pb-skeleton pb-skeleton-line short" />
-                    </div>
-                    <div className="pb-skeleton pb-skeleton-line pb-kind" />
-                    <div className="pb-skeleton pb-skeleton-line" />
-                  </div>
-                </li>
-              ))}
-              {clips.clips.map(clip => (
-                <li key={`${clip.id}-${clip.role}`}>
-                  <button
-                    className={`pb-row ${clipId === clip.id && (!clipRole || clipRole === clip.role) ? 'current' : ''}`}
-                    aria-pressed={clipId === clip.id && (!clipRole || clipRole === clip.role)}
-                    onClick={() => { setAttempt(n => n + 1); update({ clip: String(clip.id), clipRole: clip.role }); }}
-                  >
-                    <span>
-                      <strong>{clip.description}</strong>
-                      <small>{clip.matchup} · Q{clip.period} · {clip.game_clock}</small>
-                    </span>
-                    <span className="pb-kind">{clip.role_label}</span>
-                    <span className="pb-duration">{clip.duration_label}</span>
-                  </button>
-                </li>
-              ))}
-              {clips.loadingMore && Array.from({ length: 2 }, (_, index) => (
-                <li key={`more-${index}`} aria-hidden="true">
-                  <div className="pb-row pb-skeleton-row" style={{ '--loading-delay': `${index * 0.12}s` } as CSSProperties}>
-                    <div>
-                      <div className="pb-skeleton pb-skeleton-line" />
-                      <div className="pb-skeleton pb-skeleton-line short" />
-                    </div>
-                    <div className="pb-skeleton pb-skeleton-line pb-kind" />
-                    <div className="pb-skeleton pb-skeleton-line" />
-                  </div>
-                </li>
-              ))}
-              {clips.hasMore && <li ref={endRef} className="pb-more" aria-hidden="true" />}
-            </ul>
-            {!clips.loading && !clips.loadingMore && !clips.clips.length && <p className="empty">{selected.clips === 0 ? 'No clips available for this player yet.' : 'No plays in this group.'}</p>}
+          <div className="pb-types tb-categories" role="group" aria-label="Filter player plays by category">
+            <button aria-pressed={clutch} className={clutch ? 'active' : ''} onClick={() => update({ clutch: clutch ? '' : '1' })}>Clutch</button>
+            {PLAYER_FILTERS.map(item => (
+              <button key={item.label} aria-pressed={role === item.role} className={role === item.role ? 'active' : ''} onClick={() => { update({ role: item.role }); if (queueRef.current) queueRef.current.scrollTop = 0; }}>{item.label}</button>
+            ))}
           </div>
-        </section>
-      </div>
-    </>
+        </div>
+        <div className="pb-queue-scroll" ref={queueRef}>
+          {clips.error && <p role="alert" className="notice">{clips.error}</p>}
+          <ul className="pb-list">
+            {clips.loading && !clips.clips.length && Array.from({ length: 5 }, (_, index) => (
+              <li key={`loading-${index}`} aria-hidden="true">
+                <div className="pb-row pb-skeleton-row" style={{ '--loading-delay': `${index * 0.12}s` } as CSSProperties}>
+                  <div>
+                    <div className="pb-skeleton pb-skeleton-line" />
+                    <div className="pb-skeleton pb-skeleton-line short" />
+                  </div>
+                  <div className="pb-skeleton pb-skeleton-line pb-kind" />
+                  <div className="pb-skeleton pb-skeleton-line" />
+                </div>
+              </li>
+            ))}
+            {clips.clips.map(clip => (
+              <li key={`${clip.id}-${clip.role}`}>
+                <button
+                  className={`pb-row ${clipId === clip.id && (!clipRole || clipRole === clip.role) ? 'current' : ''}`}
+                  aria-pressed={clipId === clip.id && (!clipRole || clipRole === clip.role)}
+                  onClick={() => { setAttempt(n => n + 1); update({ clip: String(clip.id), clipRole: clip.role }); }}
+                >
+                  <span>
+                    <strong>{clip.description}</strong>
+                    <small>{clip.matchup} · {clip.period > 4 ? `OT${clip.period - 4}` : `Q${clip.period}`} · {clip.game_clock}</small>
+                  </span>
+                  <span className="pb-kind">{clip.role_label}</span>
+                  <span className="pb-duration">{clip.duration_label}</span>
+                </button>
+              </li>
+            ))}
+            {clips.loadingMore && Array.from({ length: 2 }, (_, index) => (
+              <li key={`more-${index}`} aria-hidden="true">
+                <div className="pb-row pb-skeleton-row" style={{ '--loading-delay': `${index * 0.12}s` } as CSSProperties}>
+                  <div>
+                    <div className="pb-skeleton pb-skeleton-line" />
+                    <div className="pb-skeleton pb-skeleton-line short" />
+                  </div>
+                  <div className="pb-skeleton pb-skeleton-line pb-kind" />
+                  <div className="pb-skeleton pb-skeleton-line" />
+                </div>
+              </li>
+            ))}
+            {clips.hasMore && <li ref={endRef} className="pb-more" aria-hidden="true" />}
+          </ul>
+          {!clips.loading && !clips.loadingMore && !clips.clips.length && <p className="empty">{selected.clips === 0 ? 'No clips available for this player yet.' : 'No plays in this group.'}</p>}
+        </div>
+      </section>
+    </div>
   );
 }
 

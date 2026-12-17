@@ -4,7 +4,6 @@ import { positiveId, useBrowseParams } from '../hooks/useBrowseParams';
 import type { usePlayerClips } from '../hooks/usePlayerClips';
 import { PLAYER_FILTERS } from '../playLabels';
 import type { BrowserPlayer, PlayerClip } from '../types';
-import { cardColors } from '../teamTheme';
 import MobileFilm, { type MobileFilmHandle } from './MobileFilm';
 
 function detail(clip: PlayerClip) {
@@ -33,8 +32,7 @@ export default function MobilePlays({ player, queue, role, clutch, endRef }: {
     update({ clip: String(clip.id), clipRole: clip.role }, true);
   }
 
-  return <section className="mobile-plays" style={cardColors(player.team || '')}>
-    <h1>{player.full_name}</h1>
+  return <section className="mobile-plays">
     <MobileFilm ref={film} source={src} label={active?.description || 'Selected play'} onPlaying={setPlaying} />
     <div className="mobile-filters" role="group" aria-label="Filter plays">
       <h2>Plays</h2>

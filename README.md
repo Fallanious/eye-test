@@ -152,3 +152,21 @@ G League assignments. Without `--apply` it previews the database changes.
 Players share one identity across leagues. `nba_person_id` identifies the
 person in NBA Stats, and `g_league_team_id` records their current G League
 assignment. The importer preserves existing NBA team assignments and clip links.
+
+## Player jersey numbers
+
+Apply `migrations/005_player_jersey_number.sql` before deploying the API. With
+the development dependencies installed and `DATABASE_URL` and `NBA_SEASON`
+configured, preview and then refresh the primary-team numbers.
+
+```sh
+.venv/bin/python scripts/backfill_player_jerseys.py
+.venv/bin/python scripts/backfill_player_jerseys.py --apply
+```
+
+The script requests one nba_api PlayerIndex per league (NBA and G League).
+It matches within the primary team by NBA person ID, falling back to a unique
+normalized name only when the database ID is missing. Skipped players retain
+their existing values. Run again after roster changes. The player list and
+detail APIs return `jersey_number` as nullable text so `0` and `00` stay distinct.
+A two-way player has one primary-team number even in the affiliate view.

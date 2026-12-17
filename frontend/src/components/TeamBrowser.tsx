@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { positiveId, useBrowseParams } from '../hooks/useBrowseParams';
 import { usePhone } from '../hooks/usePhone';
 import { fetchTeams, fetchTeamGames, fetchGameClips, gameClipUrl, type GameScope } from '../api';
 import type { BrowserTeam, TeamGame, GameClip, GameClipPage } from '../types';
-import { TEAM_ALIASES, cardColors, teamName, teamColors } from '../teamTheme';
+import { TEAM_ALIASES, cardColors, teamName } from '../teamTheme';
 import GamePlayerFilter from './GamePlayerFilter';
-import ClipStack from './ClipStack';
+import TeamNameBlock from './TeamNameBlock';
 import TeamPickerPreview from './TeamPickerPreview';
 import LoadingCrossfade from './LoadingCrossfade';
 import GameLoadingRows from './GameLoadingRows';
@@ -19,9 +19,6 @@ type FilmGame = Pick<TeamGame, 'id' | 'date' | 'season' | 'home' | 'away'>;
 type FilmTeam = Pick<BrowserTeam, 'id' | 'abbr' | 'name'>;
 function matchupLabel(game: FilmGame, team: FilmTeam) { return game.home === team.abbr ? `vs ${teamName(game.away)}` : `at ${teamName(game.home)}`; }
 function periodLabel(period: number) { return period <= 4 ? `Q${period}` : period === 5 ? 'OT' : `${period - 4}OT`; }
-
-// White and pale team colors need darkening when used as small text on paper.
-function teamStyle(team: FilmTeam): CSSProperties { return cardColors(team.abbr); }
 
 export default function TeamBrowser() {
   const [teams, setTeams] = useState<BrowserTeam[]>([]);
@@ -53,10 +50,9 @@ export default function TeamBrowser() {
     <div className="tb-layout">
       <LoadingCrossfade ready={!loading} preview={<TeamPickerPreview />}>
         <div className="tb-team-picker" role="group" aria-label="Choose a team">
-          {teams.map(item => <button key={item.id} className="pb-team-tab pb-card" style={teamStyle(item)}
+          {teams.map(item => <button key={item.id} className="pb-team-tab pb-card" style={cardColors(item.abbr)}
             aria-label={teamName(item.abbr)} title={teamName(item.abbr)} aria-pressed={item.id === team?.id}
             onClick={() => navigate(`/teams/${item.id}`)}>
-            <span className="pb-card-layer" aria-hidden="true" />
             <span className="pb-info">{TEAM_ALIASES[item.abbr] || item.abbr}</span>
           </button>)}
         </div>
@@ -103,7 +99,10 @@ function TeamGames({ team }: { team: BrowserTeam }) {
   }
 
   return <section className="tb-games" aria-label={`${teamName(team.abbr)} games`}>
-    <div className="tb-games-heading"><div className="tb-team-title"><ClipStack className="pb-team-mark" colors={teamColors(team.abbr)} /><h2>{teamName(team.abbr)}</h2></div><span>{team.games} games with film</span></div>
+    <div className="tb-games-heading">
+      <h2><TeamNameBlock team={team.abbr} /></h2>
+      <span>{team.games} games with film</span>
+    </div>
     {error && <div role="alert" className="notice">{error} <button onClick={() => { setError(''); setLoading(true); setAttempt(a => a + 1); }}>Retry</button></div>}
     <div className="tb-game-list">
       {games.map(game => <button className="tb-game-card" key={game.id} onClick={() => navigate(`/teams/${team.id}/games/${game.id}`)}>
@@ -118,9 +117,9 @@ function TeamGames({ team }: { team: BrowserTeam }) {
 
 export function GameMatchupTitle({ away, home }: { away: string; home: string }) {
   return <h1 className="tb-matchup-title">
-    <span className="games-team"><ClipStack className="pb-team-mark" colors={teamColors(away)} />{teamName(away)}</span>
+    <TeamNameBlock team={away} />
     <span>at</span>
-    <span className="games-team"><ClipStack className="pb-team-mark" colors={teamColors(home)} />{teamName(home)}</span>
+    <TeamNameBlock team={home} />
   </h1>;
 }
 
@@ -143,13 +142,13 @@ export function GameFilm({ team, game, scope = 'team', back }: { team: FilmTeam;
   const backLink = <Link className="pb-back" to={back ?? `/teams/${team.id}`}>{back ? 'Games' : `All ${team.abbr} games`}</Link>;
   const list = <GameClipList mobile={mobile} scope={scope} key={JSON.stringify([categories, clutch, players])} players={players} clutch={clutch} team={team} game={game} categories={categories} active={activeId} onPlay={play} />;
   if (mobile) return <>{backLink}{list}</>;
-  return <section className="tb-film-page" style={teamStyle(team)} aria-label="Game film">
+  return <section className="tb-film-page" aria-label="Game film">
     {backLink}
     <div className="tb-heading">
-      {scope === 'both' ? <GameMatchupTitle away={game.away} home={game.home} /> : <div className="tb-team-title">
-        <ClipStack className="pb-team-mark" colors={teamColors(team.abbr)} />
-        <h1>{matchupLabel(game, team)}</h1>
-      </div>}
+      {scope === 'both' ? <GameMatchupTitle away={game.away} home={game.home} /> : <h1 className="tb-matchup-title">
+        <TeamNameBlock team={team.abbr} />
+        <span>{matchupLabel(game, team)}</span>
+      </h1>}
       <p>{dateLabel(game.date)} · {game.season}</p>
     </div>
     <div className="tb-scope"><span>{scope === 'both' ? 'Both teams' : teamName(team.abbr)} plays</span><span>{categories.length > 1 ? 'Matches any selected category' : 'Filter this game by category'}</span></div>

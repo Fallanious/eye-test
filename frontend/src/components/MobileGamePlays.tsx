@@ -3,7 +3,7 @@ import { gameClipUrl, type GameScope } from '../api';
 import { positiveId, useBrowseParams } from '../hooks/useBrowseParams';
 import { GAME_FILTERS, PLAY_LABELS, playLabel } from '../playLabels';
 import type { BrowserTeam, GameClip, GameClipPage, TeamGame } from '../types';
-import { cardColors, teamName } from '../teamTheme';
+import { teamName } from '../teamTheme';
 import GamePlayerFilter from './GamePlayerFilter';
 import MobileFilm, { type MobileFilmHandle } from './MobileFilm';
 
@@ -32,7 +32,7 @@ export default function MobileGamePlays({ team, game, scope, categories, players
     update({ clip: String(clip.id) }, true);
   }
 
-  return <section className="mobile-plays" style={cardColors(team.abbr)}>
+  return <section className="mobile-plays">
     <h1>{title}</h1>
     <small>{game.date} · {scope === 'both' ? 'Both teams' : teamName(team.abbr)}</small>
     <MobileFilm ref={film} source={id ? sourceFor(id) : undefined} label={active?.description || 'Selected play'} onPlaying={setPlaying} />

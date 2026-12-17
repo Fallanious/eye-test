@@ -3,6 +3,7 @@ export interface BrowserPlayer {
   bbref_id: string | null;
   full_name: string;
   position: string;
+  jersey_number: string | null;
   headshot_url: string | null;
   team: string;
   clips: number;

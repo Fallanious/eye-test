@@ -1,11 +1,7 @@
 import type { CSSProperties } from 'react';
-import ClipStack from './ClipStack';
 
 function TeamPlaceholder() {
-  return <span className="games-team">
-    <ClipStack className="pb-team-mark" />
-    <span className="pb-skeleton-line games-name-placeholder" />
-  </span>;
+  return <span className="pb-skeleton-line games-name-placeholder" />;
 }
 
 export default function GameLoadingRows({ count = 3, matchup = false }: { count?: number; matchup?: boolean }) {

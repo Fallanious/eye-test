@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { fetchClipDates, fetchSchedule } from '../api';
 import type { ScheduledGame } from '../types';
-import { teamColors, teamName } from '../teamTheme';
-import ClipStack from './ClipStack';
+import { teamName } from '../teamTheme';
+import TeamNameBlock from './TeamNameBlock';
 import LoadingCrossfade from './LoadingCrossfade';
 import GameLoadingRows from './GameLoadingRows';
 import { GameFilm, GameMatchupTitle } from './TeamBrowser';
@@ -140,12 +140,6 @@ function WeekStrip({ selected, initialWeek, onSelect, onWeek }: {
   </>;
 }
 
-function MatchupTeam({ team }: { team: string }) {
-  return <span className="games-team">
-    <ClipStack className="pb-team-mark" colors={teamColors(team)} />
-    {teamName(team)}
-  </span>;
-}
 
 function ClipStatus({ available }: { available: boolean }) {
   return <span className={'games-status' + (available ? ' available' : '')}>{available ? 'Clips available' : 'No clips'}</span>;
@@ -195,7 +189,7 @@ export default function GamesBrowser() {
       const label = status(game);
       const content = <>
         <span className="games-matchup-info">
-          <strong className="games-opponents"><MatchupTeam team={game.away} /> <span className="games-at">at</span> <MatchupTeam team={game.home} /></strong>
+          <strong className="games-opponents"><TeamNameBlock team={game.away} /> <span className="games-at">at</span> <TeamNameBlock team={game.home} /></strong>
           {label && <small>{label}</small>}
         </span>
         <ClipStatus available={game.has_clips} />

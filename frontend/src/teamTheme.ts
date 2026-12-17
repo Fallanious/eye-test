@@ -1,37 +1,37 @@
 import type { CSSProperties } from 'react';
 
-// Away Game palettes, ordered from the nearest layer to the furthest.
+// Front to back. Use white in place of black on the outer layer against the dark page.
 const NBA_COLORS: Record<string, readonly [string, string, string]> = {
   PHI: ['#006BB6', '#ED174C', '#FFFFFF'],
   BOS: ['#007A33', '#BA9653', '#FFFFFF'],
   NYK: ['#006BB6', '#F58426', '#BEC0C2'],
-  BKN: ['#000000', '#FFFFFF', '#707271'],
+  BKN: ['#FFFFFF', '#000000', '#707271'],
   TOR: ['#CE1141', '#000000', '#A1A1A4'],
   CHI: ['#CE1141', '#000000', '#FFFFFF'],
-  CLE: ['#860038', '#BC945C', '#000000'],
+  CLE: ['#860038', '#BC945C', '#FFFFFF'],
   DET: ['#C8102E', '#1D42BA', '#BEC0C2'],
   IND: ['#002D62', '#FDBB30', '#BEC0C2'],
   MIL: ['#00471B', '#EEE1C6', '#0077C0'],
-  ATL: ['#C8102E', '#FDB927', '#000000'],
+  ATL: ['#C8102E', '#FDB927', '#FFFFFF'],
   CHA: ['#1D1160', '#00788C', '#A1A1A4'],
-  MIA: ['#98002E', '#F9A01B', '#000000'],
-  ORL: ['#0077C0', '#C4CED4', '#000000'],
+  MIA: ['#98002E', '#F9A01B', '#FFFFFF'],
+  ORL: ['#0077C0', '#C4CED4', '#FFFFFF'],
   WAS: ['#002B5C', '#E31837', '#C4CED4'],
   DAL: ['#00538C', '#002B5E', '#B8C4CA'],
   DEN: ['#0E2240', '#FEC524', '#8B2131'],
   GSW: ['#1D428A', '#FFC72C', '#FFFFFF'],
   HOU: ['#CE1141', '#000000', '#C4CED4'],
   LAC: ['#041E42', '#C8102E', '#0072CE'],
-  LAL: ['#552583', '#FDB927', '#000000'],
+  LAL: ['#552583', '#FDB927', '#FFFFFF'],
   MEM: ['#5D76A9', '#12173F', '#F5B112'],
   MIN: ['#236192', '#00843D', '#FFFFFF'],
   NOP: ['#0C2340', '#C8102E', '#85714D'],
   OKC: ['#007AC1', '#EF3B24', '#FDBB30'],
-  PHX: ['#1D1160', '#E56020', '#000000'],
+  PHX: ['#1D1160', '#E56020', '#FFFFFF'],
   POR: ['#E03A3E', '#000000', '#FFFFFF'],
   SAC: ['#5A2D81', '#000000', '#63727A'],
   SAS: ['#C4CED4', '#000000', '#FFFFFF'],
-  UTA: ['#6C4C9A', '#69B3E7', '#121212'],
+  UTA: ['#6C4C9A', '#69B3E7', '#FFFFFF'],
 };
 
 export const TEAM_ALIASES: Record<string, string> = { BRK: 'BKN', CHO: 'CHA', PHO: 'PHX' };
@@ -59,8 +59,11 @@ export function teamColors(team: string): readonly [string, string, string] {
 
 export function cardColors(team: string): CSSProperties {
   const [primary, middle, back] = teamColors(team);
+  const whiteJersey = primary === '#FFFFFF';
+  const darkInk = whiteJersey || primary === NBA_COLORS.SAS[0] || primary === NBA_COLORS.POR[0];
   return {
     '--card-primary': primary,
+    '--card-ink': darkInk ? '#000' : '#fff',
     '--card-middle': middle,
     '--card-back': back,
   } as CSSProperties;
