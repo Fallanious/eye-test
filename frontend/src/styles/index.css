@@ -360,7 +360,9 @@ main {
 }
 
 .pb-grid .pb-info {
-  padding: 15px;
+  min-height: 106px;
+  padding: 20px;
+  gap: 16px;
   background: var(--page-surface);
   border-bottom: 1px solid var(--edge);
 }
@@ -369,11 +371,24 @@ main {
   background: var(--wash);
 }
 
+.pb-grid .team-stack {
+  width: 48px;
+  height: 48px;
+  font-size: 22px;
+}
+
+.pb-grid .pb-info strong {
+  font-size: 20px;
+}
+
 .pb-grid .pb-info, .pb-selected, .pb-selected .pb-info {
   display: flex;
   align-items: center;
-  gap: 14px;
   min-width: 0;
+}
+
+.pb-selected, .pb-selected .pb-info {
+  gap: 14px;
 }
 
 .pb-copy {
