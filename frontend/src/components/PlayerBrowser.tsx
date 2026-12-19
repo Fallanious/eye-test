@@ -101,7 +101,7 @@ function PlayerLibrary({ league }: { league: string }) {
       {library.team && <div className="pb-team-heading">
         <h2><TeamNameBlock team={library.team} name={library.teams?.find(item => item.code === library.team)?.name} /></h2>
         <span className="pb-team-rule" />
-        <span role="status">{library.loading ? 'Loading…' : countLabel(library.total, 'player', 'players')}</span>
+        <span role="status">{library.loading ? '' : countLabel(library.total, 'player', 'players')}</span>
       </div>}
       {library.error && <p role="alert" className="notice">{library.error}</p>}
       <div className="pb-grid pb-player-results" aria-busy={library.loading || library.loadingMore}>
