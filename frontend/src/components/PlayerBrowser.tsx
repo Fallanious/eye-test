@@ -24,6 +24,7 @@ function PlayerSkeleton({ index }: { index: number }) {
   return (
     <div className="pb-card pb-skeleton-card" style={{ '--loading-delay': `${(index % 3) * 0.16}s` } as CSSProperties}>
       <div className="pb-info">
+        <span className="team-stack pb-skeleton" aria-hidden="true" />
         <div className="pb-copy">
           <div className="pb-skeleton pb-skeleton-line" />
           <div className="pb-skeleton pb-skeleton-line" />
