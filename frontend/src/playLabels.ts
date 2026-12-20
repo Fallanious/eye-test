@@ -2,6 +2,9 @@ export const PLAY_LABELS = {
   all: 'All plays',
   three_pointer: 'Three-pointers',
   dunk: 'Dunks',
+  hook: 'Hook shots',
+  midrange: 'Midrange',
+  floater: 'Floaters',
   layup: 'Layups',
   shot: 'Shots',
   rebound: 'Rebounds',
@@ -17,6 +20,7 @@ export const PLAY_LABELS = {
 type PlayCategory = Exclude<keyof typeof PLAY_LABELS, 'all'>;
 
 // The APIs support different filter sets, but share their display labels.
+export const SHOT_TYPES = ['dunk', 'layup', 'three_pointer', 'midrange', 'hook', 'floater'] as const satisfies readonly PlayCategory[];
 const PLAYER_ROLES = ['shot', 'assist', 'rebound', 'block', 'steal', 'foul', 'fouled', 'turnover'] as const satisfies readonly PlayCategory[];
 const GAME_CATEGORIES = ['three_pointer', 'dunk', 'layup', 'shot', 'rebound', 'steal', 'block', 'assist', 'foul', 'turnover', 'free_throw'] as const satisfies readonly PlayCategory[];
 

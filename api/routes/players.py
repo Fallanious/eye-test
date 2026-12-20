@@ -22,6 +22,7 @@ from dataclass.players import Player
 from dataclass.teams import Team
 from time import perf_counter
 from routes.engine import connect
+from utils.labels import ATTRIBUTE_SCHEMA
 
 bp = Blueprint("players", __name__)
 
@@ -262,6 +263,8 @@ def _clip_payload(clip, role, team):
     return {
         "id": clip.id,
         "role": role,
+        "shot_subtype": clip.shot_subtype,
+        "outcome": clip.outcome,
         "role_label": ROLE_LABELS.get(role, role),
         "description": clip.description,
         "period": clip.period,
@@ -283,6 +286,9 @@ def list_player_clips(player_id):
         cursor, role = clip_page_request(request.args)
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
+    subtype = request.args.get("shot_subtype")
+    if subtype and subtype not in ATTRIBUTE_SCHEMA["shot_subtype"]:
+        return jsonify(error="Invalid shot type."), 400
     session, error = connect()
     if error:
         return error
@@ -290,6 +296,9 @@ def list_player_clips(player_id):
     order = (Clip.video_start_s, Clip.play_index, Clip.id)
     links = (select(Clip, role_name).join(ClipPlayer, ClipPlayer.clip_id == Clip.id)
              .where(ClipPlayer.player_id == player_id))
+    if subtype:
+        links = links.where(Clip.shot_subtype == subtype)
+        role = role or "shot"
     if request.args.get("clutch") == "1":
         links = links.where(Clip.is_clutch.is_(True))
     if role:

@@ -14,7 +14,7 @@ import LoadingCrossfade from './LoadingCrossfade';
 
 import { cardColors, TEAM_ALIASES } from '../teamTheme';
 
-import { PLAYER_FILTERS } from '../playLabels';
+import { PLAYER_FILTERS, PLAY_LABELS, SHOT_TYPES } from '../playLabels';
 
 function countLabel(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
@@ -124,7 +124,8 @@ function PlayerLibrary({ league }: { league: string }) {
 function PlayerDetail({ id }: { id: number }) {
   const { params, update } = useBrowseParams();
   const league = params.get('league') || '00';
-  const role = PLAYER_FILTERS.find(item => item.role === params.get('role'))?.role || '';
+  const subtype = SHOT_TYPES.find(type => type === params.get('shot_subtype')) || '';
+  const role = PLAYER_FILTERS.find(item => item.role === params.get('role'))?.role || (subtype ? 'shot' : '');
   const mobile = usePhone();
   const clutch = params.get('clutch') === '1';
   const clipId = positiveId(params.get('clip'));
@@ -132,7 +133,7 @@ function PlayerDetail({ id }: { id: number }) {
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<BrowserPlayer | null>(null);
   const [error, setError] = useState('');
-  const clips = usePlayerClips(id, role, clutch);
+  const clips = usePlayerClips(id, role, clutch, subtype);
   const queueRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLLIElement>(null);
 
@@ -163,14 +164,36 @@ function PlayerDetail({ id }: { id: number }) {
   const back = <Link className="pb-back" to={{ pathname: '/players', search: listParams.toString() }}>Back to players</Link>;
   if (!selected) return <>{back}{error ? <p role="alert">{error}</p> : <p role="status">Loading player…</p>}</>;
   const active = clips.clips.find(clip => clip.id === clipId && (!clipRole || clipRole === clip.role));
-  const identity = <header className="pb-selected">
-    {back}
-    <PlayerIdentity player={selected} heading />
-  </header>;
-  if (mobile) return <>
-    {identity}
-    <MobilePlays player={selected} queue={clips} role={role} clutch={clutch} endRef={endRef} />
-  </>;
+  const identity =
+    <header className="pb-selected">
+      {back}
+      <PlayerIdentity player={selected} heading />
+    </header>;
+
+  function changeFilter(nextRole: string, nextType: string) {
+    update({ role: nextRole, shot_subtype: nextType, clip: '', clipRole: '' });
+    if (queueRef.current) queueRef.current.scrollTop = 0;
+  }
+
+  const shotFilter =
+    <select aria-label="Shot type" value={subtype} onChange={event => {
+      const type = event.target.value;
+      changeFilter(type && role !== 'assist' && role !== 'block' ? 'shot' : role, type);
+    }}>
+      <option value="">All shot types</option>
+      {SHOT_TYPES.map(type => <option key={type} value={type}>{PLAY_LABELS[type]}</option>)}
+    </select>;
+
+  const changeRole = (next: string) => changeFilter(next, ['shot', 'assist', 'block'].includes(next) ? subtype : '');
+
+  if (mobile) {
+    return (
+      <>
+        {identity}
+        <MobilePlays shotFilter={shotFilter} changeRole={changeRole} player={selected} queue={clips} role={role} clutch={clutch} endRef={endRef} />
+      </>
+    )
+  };
   return (
     <div className="pb-session player-session">
       {identity}
@@ -188,9 +211,10 @@ function PlayerDetail({ id }: { id: number }) {
             <span role="status">{clips.loading ? 'Loading plays…' : !role && !clutch ? countLabel(selected.clips, 'clip', 'clips') : ''}</span>
           </div>
           <div className="pb-types tb-categories" role="group" aria-label="Filter player plays by category">
-            <button aria-pressed={clutch} className={clutch ? 'active' : ''} onClick={() => update({ clutch: clutch ? '' : '1' })}>Clutch</button>
+            <button aria-pressed={clutch} className={clutch ? 'active' : ''} onClick={() => update({ clutch: clutch ? '' : '1', clip: '', clipRole: '' })}>Clutch</button>
+            {shotFilter}
             {PLAYER_FILTERS.map(item => (
-              <button key={item.label} aria-pressed={role === item.role} className={role === item.role ? 'active' : ''} onClick={() => { update({ role: item.role }); if (queueRef.current) queueRef.current.scrollTop = 0; }}>{item.label}</button>
+              <button key={item.label} aria-pressed={role === item.role} className={role === item.role ? 'active' : ''} onClick={() => changeRole(item.role)}>{item.label}</button>
             ))}
           </div>
         </div>

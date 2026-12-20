@@ -253,7 +253,7 @@ def test_compound_inserts_one_row_per_original_event_shared_window(postgres_url)
         rows = conn.execute(
             """
             SELECT play_index, period, description, game_clock, video_start_s, video_end_s,
-                   duration_s, attributes, team_id
+                   duration_s, attributes, team_id, shot_subtype, outcome
             FROM clips ORDER BY play_index
             """
         ).fetchall()
@@ -262,6 +262,8 @@ def test_compound_inserts_one_row_per_original_event_shared_window(postgres_url)
         assert rows[0]["video_end_s"] == rows[1]["video_end_s"]
         assert float(rows[0]["duration_s"]) == float(rows[0]["video_end_s"] - rows[0]["video_start_s"])
         assert rows[0]["description"].startswith("D. White misses")
+        assert (rows[0]["shot_subtype"], rows[0]["outcome"]) == ("three_pointer", "missed")
+        assert rows[1]["shot_subtype"] is rows[1]["outcome"] is None
         assert "→" not in rows[0]["description"]
         assert rows[1]["description"] == "Offensive rebound by Team"
         assert rows[0]["game_clock"] == timedelta(minutes=10, seconds=34)

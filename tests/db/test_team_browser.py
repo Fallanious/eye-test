@@ -167,3 +167,24 @@ def test_pipeline_guards_and_pool_recovery(client):
                 with pytest.raises(DBAPIError) as exc:
                     session.execute(text("DELETE FROM teams WHERE false"))
                 assert exc.value.orig.sqlstate == "25006"
+
+
+def test_player_shot_filter_and_backfill(client, postgres_url):
+    from backfill_shot_labels import backfill
+
+    with psycopg.connect(postgres_url) as conn:
+        conn.execute("UPDATE clips SET outcome='missed' WHERE id=2")
+        conn.execute("INSERT INTO clip_players VALUES (36,1,'assist','2026-01-01')")
+        assert backfill(conn, apply=True) == 65
+        assert backfill(conn, apply=True) == 0
+
+    url = '/api/players/1/clips?shot_subtype=dunk'
+    first = client.get(url).json
+    second = client.get(url + '&cursor=' + str(first['cursor'])).json
+    clips = first['clips'] + second['clips']
+    assert [c['id'] for c in clips] == list(range(2, 36, 2))
+    assert clips[0]['outcome'] == 'missed'
+    assert all(c['role'] == 'shot' and c['shot_subtype'] == 'dunk' for c in clips)
+    assert [c['id'] for c in client.get(url + '&role=assist').json['clips']] == [36]
+    assert not client.get(url + '&clutch=1').json['clips']
+    assert client.get('/api/players/1/clips?shot_subtype=unknown').status_code == 400

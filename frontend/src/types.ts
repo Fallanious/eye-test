@@ -34,6 +34,8 @@ export interface PlayerClipPage {
 }
 
 export interface PlayerClip {
+  shot_subtype: string | null;
+  outcome: 'made' | 'missed' | null;
   id: number;
   role: string;
   role_label: string;

@@ -1,4 +1,4 @@
-import { useRef, useState, type Ref } from 'react';
+import { useRef, useState, type Ref, type ReactNode } from 'react';
 import { playerClipUrl } from '../api';
 import { positiveId, useBrowseParams } from '../hooks/useBrowseParams';
 import type { usePlayerClips } from '../hooks/usePlayerClips';
@@ -11,7 +11,8 @@ function detail(clip: PlayerClip) {
   return `${clip.matchup} · ${period} · ${clip.game_clock}`;
 }
 
-export default function MobilePlays({ player, queue, role, clutch, endRef }: {
+export default function MobilePlays({ player, queue, role, clutch, shotFilter, changeRole, endRef }: {
+  shotFilter: ReactNode; changeRole: (role: string) => void;
   player: BrowserPlayer; queue: ReturnType<typeof usePlayerClips>; role: string; clutch: boolean; endRef: Ref<HTMLLIElement>;
 }) {
   const { params, update } = useBrowseParams();
@@ -36,9 +37,10 @@ export default function MobilePlays({ player, queue, role, clutch, endRef }: {
     <MobileFilm ref={film} source={src} label={active?.description || 'Selected play'} onPlaying={setPlaying} />
     <div className="mobile-filters" role="group" aria-label="Filter plays">
       <h2>Plays</h2>
-      <select aria-label="Play type" value={role} onChange={e => update({ role: e.target.value, clip: '', clipRole: '' })}>
+      <select aria-label="Play type" value={role} onChange={e => changeRole(e.target.value)}>
         {PLAYER_FILTERS.map(f => <option key={f.role} value={f.role}>{f.label}</option>)}
       </select>
+      {shotFilter}
       <button aria-pressed={clutch} onClick={() => update({ clutch: clutch ? '' : '1', clip: '', clipRole: '' })}>Clutch</button>
     </div>
     {queue.error && <p role="alert">{queue.error}</p>}

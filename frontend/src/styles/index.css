@@ -525,6 +525,9 @@ main {
   margin: 0;
 }
 
+.pb-queue-head .pb-types select { appearance: auto; }
+
+.pb-queue-head .pb-types select,
 .pb-queue-head .pb-types button {
   font-size: 12px;
   min-height: 32px;

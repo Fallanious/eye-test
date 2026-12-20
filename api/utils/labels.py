@@ -50,16 +50,17 @@ ATTRIBUTE_SCHEMA = {
 _SUBTYPE_PATTERNS = [
     ("dunk", r"\bdunk\b"),
     ("three_pointer", r"\b3-?pt\b|\bthree[- ]?point\b"),
-    ("hook", r"hook shot"),
-    ("floater", r"\bfloater\b|\brunner\b"),
+    ("hook", r"hook (?:bank )?shot"),
+    ("floater", r"\bfloating\b|\bfloater\b|\brunner\b"),
     ("layup", r"\blayup\b|finger roll|\btip[- ]?in\b"),
     # "jump shot", "pull-up", "fade-away", "turnaround" collapse to midrange
     # unless a 3-pt indicator matched above.
-    ("midrange", r"jump shot|pull.?up|fade.?away|turnaround"),
+    ("midrange", r"jump (?:bank )?shot|jumper|pull.?up|fade.?away|turnaround"),
 ]
 
 _ASSIST_RE = re.compile(r"\(assist by", re.IGNORECASE)
 _DISTANCE_RE = re.compile(r"from\s+(\d+)\s*ft", re.IGNORECASE)
+_POINTS_RE = re.compile(r"\(\d+ PTS\)", re.IGNORECASE)
 _MAKE_RE = re.compile(r"\bmakes?\b", re.IGNORECASE)
 _MISS_RE = re.compile(r"\bmiss(?:es)?\b", re.IGNORECASE)
 
@@ -113,8 +114,9 @@ def extract_attributes(description, team=None):
     desc_lower = desc.lower()
 
     # Outcome first — "makes"/"misses" is the strongest single signal and is
-    # reused when deciding action_type for shot vs free_throw vs putback.
-    if _MAKE_RE.search(desc):
+    # reused when deciding action_type for shot vs free_throw vs putback.#
+    # NBA play-by-play includes points totals ex "5PTS" on makes
+    if _MAKE_RE.search(desc) or _POINTS_RE.search(desc):
         attrs["outcome"] = "made"
     elif _MISS_RE.search(desc):
         attrs["outcome"] = "missed"

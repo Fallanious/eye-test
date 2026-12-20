@@ -35,12 +35,16 @@ import json
 import os
 import re
 import unicodedata
+import sys
+from pathlib import Path
 from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_EVEN
 from typing import Any, Mapping
 from urllib.parse import parse_qsl, unquote, urlparse, urlunparse
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
+from utils.labels import extract_attributes
 from clip_scores import score_attributes
 from match_play_timestamps import (
     GROUP_WINDOW_S,
@@ -736,15 +740,16 @@ def persist_matched_output(
                 for row in rows:
                     existing = occupied.get(row["play_index"])
                     if existing is None:
+                        labels = extract_attributes(row["description"])
                         inserted = conn.execute(
                             """
                             INSERT INTO clips (
                               game_id, game_date, play_index, period, game_clock,
-                              description, action_type, attributes,
+                              description, action_type, shot_subtype, outcome, attributes,
                               video_start_s, video_end_s
                             ) VALUES (
                               %s, %s, %s, %s, %s,
-                              %s, %s, %s,
+                              %s, %s, %s, %s, %s,
                               %s, %s
                             )
                             RETURNING id
@@ -757,6 +762,8 @@ def persist_matched_output(
                                 row["game_clock"],
                                 row["description"],
                                 row["action_type"],
+                                labels["shot_subtype"],
+                                labels["outcome"],
                                 Jsonb(
                                     {
                                         **score_attributes(original_plays, row["play_index"]),

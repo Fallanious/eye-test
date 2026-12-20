@@ -22,10 +22,11 @@ export function fetchPlayer(id: number, signal: AbortSignal, league?: string) {
   return fetchJSON<BrowserPlayer>(`/api/players/${id}${league ? `?league_id=${encodeURIComponent(league)}` : ''}`, { signal });
 }
 
-export async function fetchPlayerClips(playerId: number, page?: { cursor?: number | null; role?: string; clutch?: boolean }, signal?: AbortSignal): Promise<PlayerClipPage> {
+export async function fetchPlayerClips(playerId: number, page?: { cursor?: number | null; role?: string; subtype?: string; clutch?: boolean }, signal?: AbortSignal): Promise<PlayerClipPage> {
   const params = new URLSearchParams();
   if (page?.cursor) params.set('cursor', String(page.cursor));
   if (page?.clutch) params.set('clutch', '1');
+  if (page?.subtype) params.set('shot_subtype', page.subtype);
   if (page?.role) params.set('role', page.role);
   const query = params.toString();
   return fetchJSON(`/api/players/${playerId}/clips${query ? `?${query}` : ''}`, { signal });
