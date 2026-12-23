@@ -61,7 +61,7 @@ export default function GamePlayerFilter({ team, gameId, selected, onChange, sco
       }}>
       <button ref={trigger} aria-expanded={open} aria-controls={open ? panelId : undefined}
         onClick={() => { setSearch(''); setOpen(!open); }}>
-        Players <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+        Players <span className="select-arrow" aria-hidden="true" />
       </button>
       {open && <section id={panelId} className="tb-player-menu" aria-label={scope === 'both' ? 'Game players' : team.name + ' players'}>
         <strong>{scope === 'both' ? 'Game' : team.name} players</strong>
@@ -69,11 +69,11 @@ export default function GamePlayerFilter({ team, gameId, selected, onChange, sco
           value={search} onChange={event => setSearch(event.target.value)} />
         {error ? <div role="alert">{error} <button onClick={() => { setError(''); setAttempt(n => n + 1); }}>Retry</button></div>
           : !matches ? <p role="status">Loading players…</p>
-          : matches.length === 0 ? <p role="status">{roster?.length ? 'No matching players.' : 'No players linked to these plays.'}</p>
-          : matches.map(player => <label key={player.id}>
-            <input type="checkbox" checked={selected.includes(player.id)} onChange={() => toggle(player.id)} />
-            {player.full_name}
-          </label>)}
+            : matches.length === 0 ? <p role="status">{roster?.length ? 'No matching players.' : 'No players linked to these plays.'}</p>
+              : matches.map(player => <label key={player.id}>
+                <input type="checkbox" checked={selected.includes(player.id)} onChange={() => toggle(player.id)} />
+                {player.full_name}
+              </label>)}
       </section>}
     </div>
     {roster?.filter(player => selected.includes(player.id)).map(player =>

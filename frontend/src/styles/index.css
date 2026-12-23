@@ -525,8 +525,6 @@ main {
   margin: 0;
 }
 
-.pb-types select { appearance: auto; }
-
 .pb-queue-head .pb-types select,
 .pb-queue-head .pb-types button {
   font-size: 12px;
@@ -942,19 +940,6 @@ main {
   font-size: 14px;
 }
 
-@media (forced-colors: none) {
-  .pb-types select.quarter-filter,
-  .mobile-filters select.quarter-filter {
-    appearance: none;
-    padding-right: 30px;
-    background-image:
-      linear-gradient(45deg, transparent 40%, currentColor 40% 60%, transparent 60%),
-      linear-gradient(-45deg, transparent 40%, currentColor 40% 60%, transparent 60%);
-    background-position: right 16px center, right 11px center;
-    background-size: 5px 5px;
-    background-repeat: no-repeat;
-  }
-}
 
 .tb-film-session {
   grid-template-rows: auto;
@@ -1069,6 +1054,18 @@ main {
   margin-left: 6px;
 }
 
+.tb-player-filters .select-arrow {
+  display: inline-block;
+  width: 12px;
+  height: 8px;
+  vertical-align: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.6 1.7 6 6.1 10.4 1.7' fill='none' stroke='%23f6efdd' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 8px no-repeat;
+}
+
+.tb-player-anchor > button[aria-expanded="true"] .select-arrow {
+  transform: rotate(180deg);
+}
+
 .tb-player-anchor {
   position: relative;
 }
@@ -1118,40 +1115,15 @@ main {
 .games-toolbar { justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
 .games-paging { flex-wrap: wrap; }
 .games-paging select {
-  appearance: auto;
   padding: 8px 10px;
   cursor: pointer;
-  background: var(--field);
+  background-color: var(--field);
   border-color: var(--edge);
   transition: background-color .15s ease, border-color .15s ease;
 }
-.games-paging select:hover, .games-paging select:focus-visible { background: var(--wash); border-color: var(--dim); }
-@supports (appearance: base-select) {
-  .games-paging select, .games-paging select::picker(select) { appearance: base-select; }
-  .games-paging select::picker(select) {
-    margin-top: 4px;
-    padding: 4px;
-    max-height: min(16rem, 45vh);
-    overflow-y: auto;
-    background: var(--field);
-    color: var(--ink);
-    border: 1px solid var(--edge);
-    border-radius: 8px;
-    box-shadow: 0 6px 16px #17171919;
-  }
-  .games-paging select:open::picker(select) { animation: games-picker-in .14s ease-out; }
-  .games-paging option { padding: 6px 10px; border-radius: 4px; }
-  .games-paging option::checkmark { display: none; }
-  .games-paging option:hover, .games-paging option:focus-visible { background: var(--wash); }
-  .games-paging option:checked { background: var(--ink); color: var(--page-surface); font-weight: 700; }
-}
-@keyframes games-picker-in {
-  from { opacity: 0; transform: translateY(-3px); }
-  to { opacity: 1; transform: translateY(0); }
-}
+.games-paging select:hover, .games-paging select:focus-visible { background-color: var(--wash); border-color: var(--dim); }
 @media (prefers-reduced-motion: reduce) {
   .games-paging select { transition: none; }
-  .games-paging select:open::picker(select) { animation: none; }
 }
 .games-clip-marker { width: 8px; height: 8px; margin-top: 3px; border-radius: 50%; }
 .games-clip-marker[data-available="true"] { background: #72c88e; }
@@ -1230,4 +1202,20 @@ main {
 /* A fetched page can contain more cards than its loading placeholders. */
 @media (prefers-reduced-motion: no-preference) {
   .pb-player-results .loading-crossfade-results { animation: loading-crossfade-in 220ms ease-in-out; }
+}
+
+/* One chevron for every dropdown. Later padding rules must not cover it. */
+@media (forced-colors: none) {
+  select,
+  .pb-queue-head .pb-types select,
+  .tb-categories select,
+  .games-paging select,
+  .mobile-filters select {
+    appearance: none;
+    padding-right: 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.6 1.7 6 6.1 10.4 1.7' fill='none' stroke='%23f6efdd' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+    background-size: 12px 8px;
+    background-repeat: no-repeat;
+  }
 }
