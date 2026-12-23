@@ -22,9 +22,10 @@ export function fetchPlayer(id: number, signal: AbortSignal, league?: string) {
   return fetchJSON<BrowserPlayer>(`/api/players/${id}${league ? `?league_id=${encodeURIComponent(league)}` : ''}`, { signal });
 }
 
-export async function fetchPlayerClips(playerId: number, page?: { cursor?: number | null; role?: string; subtype?: string; clutch?: boolean }, signal?: AbortSignal): Promise<PlayerClipPage> {
+export async function fetchPlayerClips(playerId: number, page?: { cursor?: number | null; role?: string; subtype?: string; quarter?: string; clutch?: boolean }, signal?: AbortSignal): Promise<PlayerClipPage> {
   const params = new URLSearchParams();
   if (page?.cursor) params.set('cursor', String(page.cursor));
+  if (page?.quarter) params.set('quarter', page.quarter);
   if (page?.clutch) params.set('clutch', '1');
   if (page?.subtype) params.set('shot_subtype', page.subtype);
   if (page?.role) params.set('role', page.role);
@@ -57,10 +58,15 @@ export function fetchGamePlayers(teamId: number, gameId: number, signal: AbortSi
   return fetchJSON<{ players: GamePlayer[] }>(`/api/teams/${teamId}/games/${gameId}/players?scope=${scope}`, { signal });
 }
 
-export function fetchGameClips(teamId: number, gameId: number, categories: string[], clutch: boolean, players: number[], cursor?: number | null, signal?: AbortSignal, clipId?: number, scope: GameScope = 'team') {
+export function fetchGameClips(teamId: number, gameId: number, options: {
+  scope: GameScope; categories?: string[]; clutch?: boolean; quarter?: string; players?: number[];
+  cursor?: number | null; signal?: AbortSignal; clipId?: number;
+}) {
+  const { scope, categories = [], clutch, quarter, players = [], cursor, signal, clipId } = options;
   const params = new URLSearchParams({ scope, categories: categories.join(',') });
   if (clipId) params.set('clip', String(clipId));
   for (const id of players) params.append('player', String(id));
+  if (quarter) params.set('quarter', quarter);
   if (clutch) params.set('clutch', '1');
   if (cursor) params.set('cursor', String(cursor));
   return fetchJSON<GameClipPage>(`/api/teams/${teamId}/games/${gameId}/clips?${params}`, { signal });

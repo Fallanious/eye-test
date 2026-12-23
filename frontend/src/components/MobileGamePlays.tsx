@@ -1,3 +1,4 @@
+import QuarterFilter from './QuarterFilter';
 import { useRef, useState } from 'react';
 import { gameClipUrl, type GameScope } from '../api';
 import { positiveId, useBrowseParams } from '../hooks/useBrowseParams';
@@ -43,6 +44,7 @@ export default function MobileGamePlays({ team, game, scope, categories, players
         <option value="">{PLAY_LABELS.all}</option>
         {GAME_FILTERS.map(item => <option key={item.category} value={item.category}>{item.label}</option>)}
       </select>
+      <QuarterFilter />
       <button aria-pressed={clutch} onClick={() => update({ clutch: clutch ? '' : '1', clip: '' })}>Clutch</button>
     </div>
     <GamePlayerFilter scope={scope} team={{ id: team.id, name: team.name || teamName(team.abbr) }} gameId={game.id} selected={players} onChange={ids => update({ player: ids.map(String), clip: '' })} />

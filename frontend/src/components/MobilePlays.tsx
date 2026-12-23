@@ -1,3 +1,4 @@
+import QuarterFilter from './QuarterFilter';
 import { useRef, useState, type Ref, type ReactNode } from 'react';
 import { playerClipUrl } from '../api';
 import { positiveId, useBrowseParams } from '../hooks/useBrowseParams';
@@ -41,6 +42,7 @@ export default function MobilePlays({ player, queue, role, clutch, shotFilter, c
         {PLAYER_FILTERS.map(f => <option key={f.role} value={f.role}>{f.label}</option>)}
       </select>
       {shotFilter}
+      <QuarterFilter />
       <button aria-pressed={clutch} onClick={() => update({ clutch: clutch ? '' : '1', clip: '', clipRole: '' })}>Clutch</button>
     </div>
     {queue.error && <p role="alert">{queue.error}</p>}

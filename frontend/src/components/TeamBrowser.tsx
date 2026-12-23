@@ -1,6 +1,7 @@
+import QuarterFilter from './QuarterFilter';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { positiveId, useBrowseParams } from '../hooks/useBrowseParams';
+import { positiveId, quarterFromParams, useBrowseParams } from '../hooks/useBrowseParams';
 import { usePhone } from '../hooks/usePhone';
 import { fetchTeams, fetchTeamGames, fetchGameClips, gameClipUrl, type GameScope } from '../api';
 import type { BrowserTeam, TeamGame, GameClip, GameClipPage } from '../types';
@@ -126,6 +127,7 @@ export function GameMatchupTitle({ away, home }: { away: string; home: string })
 export function GameFilm({ team, game, scope = 'team', back }: { team: FilmTeam; game: FilmGame; scope?: GameScope; back?: string }) {
   const { params, update } = useBrowseParams();
   const mobile = usePhone();
+  const quarter = quarterFromParams(params);
   const clutch = params.get('clutch') === '1';
   const categoryValues = params.getAll('category').join(',');
   const playerValues = params.getAll('player').join(',');
@@ -140,7 +142,7 @@ export function GameFilm({ team, game, scope = 'team', back }: { team: FilmTeam;
     update({ clip: String(clip.id) });
   }
   const backLink = <Link className="pb-back" to={back ?? `/teams/${team.id}`}>{back ? 'Games' : `All ${team.abbr} games`}</Link>;
-  const list = <GameClipList mobile={mobile} scope={scope} key={JSON.stringify([categories, clutch, players])} players={players} clutch={clutch} team={team} game={game} categories={categories} active={activeId} onPlay={play} />;
+  const list = <GameClipList mobile={mobile} scope={scope} key={JSON.stringify([categories, clutch, players, quarter])} quarter={quarter} players={players} clutch={clutch} team={team} game={game} categories={categories} active={activeId} onPlay={play} />;
   if (mobile) return <>{backLink}{list}</>;
   return <section className="tb-film-page" aria-label="Game film">
     {backLink}
@@ -155,6 +157,7 @@ export function GameFilm({ team, game, scope = 'team', back }: { team: FilmTeam;
     <GamePlayerFilter scope={scope} team={team} gameId={game.id} selected={players} onChange={ids => update({ player: ids.map(String) })} />
     <div className="pb-types tb-categories" role="group" aria-label="Filter this game by category">
       <button className={!categories.length ? 'active' : ''} aria-pressed={!categories.length} onClick={() => update({ category: [] })}>{PLAY_LABELS.all}</button>
+      <QuarterFilter />
       <button aria-pressed={clutch} className={clutch ? 'active' : ''} onClick={() => update({ clutch: clutch ? '' : '1' })}>Clutch</button>
       {GAME_FILTERS.map(({ category: key, label }) => <button key={key} className={categories.includes(key) ? 'active' : ''} aria-pressed={categories.includes(key)} onClick={() => update({ category: categories.includes(key) ? categories.filter(c => c !== key) : [...categories, key] })}>{label}</button>)}
     </div>
@@ -177,7 +180,7 @@ function GamePreview({ scope, team, game, clipId, selected, onClear }: {
   useEffect(() => {
     if (selected) return;
     const controller = new AbortController();
-    fetchGameClips(team.id, game.id, [], false, [], null, controller.signal, clipId, scope)
+    fetchGameClips(team.id, game.id, { scope, signal: controller.signal, clipId })
       .then(page => { if (!controller.signal.aborted) setDetails(page.clips[0] ?? null); })
       .catch(() => {});
     return () => controller.abort();
@@ -192,7 +195,7 @@ function GamePreview({ scope, team, game, clipId, selected, onClear }: {
   </>;
 }
 
-function GameClipList({ mobile, scope, team, game, players, categories, clutch, active, onPlay }: { mobile: boolean; scope: GameScope; team: FilmTeam; game: FilmGame; players: number[]; categories: string[]; clutch: boolean; active: number | null; onPlay: (clip: GameClip) => void }) {
+function GameClipList({ mobile, scope, team, game, players, categories, clutch, quarter, active, onPlay }: { mobile: boolean; scope: GameScope; team: FilmTeam; game: FilmGame; players: number[]; categories: string[]; clutch: boolean; quarter: string; active: number | null; onPlay: (clip: GameClip) => void }) {
   const [page, setPage] = useState<GameClipPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -202,16 +205,16 @@ function GameClipList({ mobile, scope, team, game, players, categories, clutch, 
   useEffect(() => {
     alive.current = true;
     const controller = new AbortController();
-    fetchGameClips(team.id, game.id, categories, clutch, players, null, controller.signal, undefined, scope)
+    fetchGameClips(team.id, game.id, { scope, categories, clutch, quarter, players, signal: controller.signal })
       .then(data => { setPage(data); setError(''); })
       .catch(err => { if (!controller.signal.aborted) setError(message(err)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => { alive.current = false; controller.abort(); };
-  }, [team.id, game.id, categories, clutch, players, attempt, scope]);
+  }, [team.id, game.id, categories, clutch, quarter, players, attempt, scope]);
   async function more() {
     if (!page?.cursor || busy.current) return;
     busy.current = true; setLoading(true); setError('');
-    try { const data = await fetchGameClips(team.id, game.id, categories, clutch, players, page.cursor, undefined, undefined, scope); if (alive.current) setPage(prev => ({ ...data, clips: [...(prev?.clips ?? []), ...data.clips] })); }
+    try { const data = await fetchGameClips(team.id, game.id, { scope, categories, clutch, quarter, players, cursor: page.cursor }); if (alive.current) setPage(prev => ({ ...data, clips: [...(prev?.clips ?? []), ...data.clips] })); }
     catch (err) { if (alive.current) setError(message(err)); }
     finally { busy.current = false; if (alive.current) setLoading(false); }
   }

@@ -22,6 +22,7 @@ from dataclass.players import Player
 from dataclass.teams import Team
 from time import perf_counter
 from routes.engine import connect
+from utils.clip_filters import clip_filters
 from utils.labels import ATTRIBUTE_SCHEMA
 
 bp = Blueprint("players", __name__)
@@ -284,6 +285,7 @@ def list_player_clips(player_id):
     """Page by clip, returning each matching role on the selected clips."""
     try:
         cursor, role = clip_page_request(request.args)
+        filters = clip_filters(request.args)
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
     subtype = request.args.get("shot_subtype")
@@ -295,12 +297,10 @@ def list_player_clips(player_id):
     role_name = cast(ClipPlayer.role, Text)
     order = (Clip.video_start_s, Clip.play_index, Clip.id)
     links = (select(Clip, role_name).join(ClipPlayer, ClipPlayer.clip_id == Clip.id)
-             .where(ClipPlayer.player_id == player_id))
+             .where(ClipPlayer.player_id == player_id, *filters))
     if subtype:
         links = links.where(Clip.shot_subtype == subtype)
         role = role or "shot"
-    if request.args.get("clutch") == "1":
-        links = links.where(Clip.is_clutch.is_(True))
     if role:
         links = links.where(role_name == role)
     with session:

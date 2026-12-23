@@ -1,7 +1,8 @@
+import QuarterFilter from './QuarterFilter';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router';
 import { fetchPlayer, playerClipUrl } from '../api';
-import { positiveId, useBrowseParams } from '../hooks/useBrowseParams';
+import { positiveId, quarterFromParams, useBrowseParams } from '../hooks/useBrowseParams';
 import { usePhone } from '../hooks/usePhone';
 import { usePlayerClips } from '../hooks/usePlayerClips';
 import { usePlayerLibrary } from '../hooks/usePlayerLibrary';
@@ -127,13 +128,14 @@ function PlayerDetail({ id }: { id: number }) {
   const subtype = SHOT_TYPES.find(type => type === params.get('shot_subtype')) || '';
   const role = PLAYER_FILTERS.find(item => item.role === params.get('role'))?.role || (subtype ? 'shot' : '');
   const mobile = usePhone();
+  const quarter = quarterFromParams(params);
   const clutch = params.get('clutch') === '1';
   const clipId = positiveId(params.get('clip'));
   const clipRole = params.get('clipRole');
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<BrowserPlayer | null>(null);
   const [error, setError] = useState('');
-  const clips = usePlayerClips(id, role, clutch, subtype);
+  const clips = usePlayerClips(id, role, clutch, subtype, quarter);
   const queueRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLLIElement>(null);
 
@@ -208,9 +210,10 @@ function PlayerDetail({ id }: { id: number }) {
         <div className="pb-queue-head">
           <div className="pb-plays-head">
             <h2>Plays</h2>
-            <span role="status">{clips.loading ? 'Loading plays…' : !role && !clutch ? countLabel(selected.clips, 'clip', 'clips') : ''}</span>
+            <span role="status">{clips.loading ? 'Loading plays…' : !role && !clutch && !quarter ? countLabel(selected.clips, 'clip', 'clips') : ''}</span>
           </div>
           <div className="pb-types tb-categories" role="group" aria-label="Filter player plays by category">
+            <QuarterFilter />
             <button aria-pressed={clutch} className={clutch ? 'active' : ''} onClick={() => update({ clutch: clutch ? '' : '1', clip: '', clipRole: '' })}>Clutch</button>
             {shotFilter}
             {PLAYER_FILTERS.map(item => (

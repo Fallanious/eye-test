@@ -11,6 +11,7 @@ from dataclass.teams import Team
 from time import perf_counter
 from routes.engine import connect
 from routes.players import serve_clip_row
+from utils.clip_filters import clip_filters
 from utils.labels import extract_attributes
 
 bp = Blueprint('teams', __name__)
@@ -35,14 +36,19 @@ def team_involved(team_id):
     return or_(Clip.team_id == team_id, and_(Clip.team_id.is_(None), linked_player))
 
 
-def cursor_value():
-    raw = request.args.get('cursor', '')
-    if not raw:
-        return None
-    value = int(raw)
-    if value < 1 or value > 9223372036854775807:
-        raise ValueError('Invalid cursor')
+def parse_id(raw, label):
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ValueError(f'Invalid {label}.') from None
+    if not 1 <= value <= 9223372036854775807:
+        raise ValueError(f'Invalid {label}.')
     return value
+
+
+def cursor_value(kind):
+    raw = request.args.get('cursor')
+    return parse_id(raw, f'{kind} cursor') if raw else None
 
 
 def clip_categories(description, action, subtype, roles):
@@ -72,9 +78,9 @@ def list_teams():
 @bp.get('/api/teams/<int:team_id>/games')
 def list_games(team_id):
     try:
-        cursor = cursor_value()
-    except ValueError:
-        return jsonify(error='Invalid game cursor.'), 400
+        cursor = cursor_value('game')
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
     session, error = connect()
     if error:
         return error
@@ -143,19 +149,17 @@ def list_game_players(team_id, game_id):
 @bp.get('/api/teams/<int:team_id>/games/<int:game_id>/clips')
 def list_game_clips(team_id, game_id):
     try:
-        cursor = cursor_value()
-    except ValueError:
-        return jsonify(error='Invalid clip cursor.'), 400
-    try:
-        player_ids = [int(value) for value in request.args.getlist('player')]
-        if any(value < 1 or value > 9223372036854775807 for value in player_ids):
-            raise ValueError
-    except ValueError:
-        return jsonify(error='Invalid player filter.'), 400
-    scope = request.args.get('scope', 'team')
-    categories = set(filter(None, request.args.get('categories', '').split(',')))
-    if scope not in ('team', 'both') or categories - CATEGORIES.keys():
-        return jsonify(error='Invalid clip filters.'), 400
+        cursor = cursor_value('clip')
+        player_ids = [parse_id(value, 'player filter') for value in request.args.getlist('player')]
+        filters = clip_filters(request.args)
+        scope = request.args.get('scope', 'team')
+        categories = set(filter(None, request.args.get('categories', '').split(',')))
+        if scope not in ('team', 'both') or categories - CATEGORIES.keys():
+            raise ValueError('Invalid clip filters.')
+        if 'clip' in request.args:
+            filters.append(Clip.id == parse_id(request.args['clip'], 'clip ID'))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
     session, error = connect()
     if error:
         return error
@@ -166,18 +170,11 @@ def list_game_clips(team_id, game_id):
     )
     statement = (
         select(Clip)
-        .where(Clip.game_id == game_id)
+        .where(Clip.game_id == game_id, *filters)
         .options(with_expression(Clip.roles, role_names))
         .order_by(Clip.video_start_s, Clip.play_index, Clip.id)
         .limit(10001)
     )
-    if 'clip' in request.args:
-        clip_id = request.args.get('clip', type=int)
-        if clip_id is None or not 1 <= clip_id <= 9223372036854775807:
-            return jsonify(error='Invalid clip ID.'), 400
-        statement = statement.where(Clip.id == clip_id)
-    if request.args.get("clutch") == "1":
-        statement = statement.where(Clip.is_clutch.is_(True))
     if player_ids:
         links = select(ClipPlayer.clip_id).where(
             ClipPlayer.clip_id == Clip.id, ClipPlayer.player_id.in_(player_ids))

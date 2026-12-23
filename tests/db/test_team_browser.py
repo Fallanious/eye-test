@@ -188,3 +188,27 @@ def test_player_shot_filter_and_backfill(client, postgres_url):
     assert [c['id'] for c in client.get(url + '&role=assist').json['clips']] == [36]
     assert not client.get(url + '&clutch=1').json['clips']
     assert client.get('/api/players/1/clips?shot_subtype=unknown').status_code == 400
+
+
+def test_quarter_filters_before_pagination_and_includes_all_overtimes(client, postgres_url):
+    with psycopg.connect(postgres_url) as conn:
+        conn.execute("UPDATE clips SET period = 2 WHERE id IN (1, 36)")
+        conn.execute("UPDATE clips SET period = 5 WHERE id = 2")
+        conn.execute("UPDATE clips SET period = 6 WHERE id = 3")
+
+    game = '/api/teams/1/games/1/clips'
+    player = '/api/players/1/clips'
+    for url in (game, player):
+        assert client.get(url + '?quarter=5').status_code == 400
+        assert client.get(url + '?quarter=4').json['clips'] == []
+        assert [c['id'] for c in client.get(url + '?quarter=ot').json['clips']] == [2, 3]
+        assert client.get(url + '?quarter=1&cursor=2').status_code == 404
+        first = client.get(url + '?quarter=1').json
+        second = client.get(url + f"?quarter=1&cursor={first['cursor']}").json
+        assert first['clips'][0]['id'] == 4
+        assert second['clips'][0]['id'] == first['cursor'] + 1
+
+    assert client.get(game + '?quarter=1').json['total'] == 32
+    assert client.get(game + '?quarter=2&scope=both').json['total'] == 2
+    assert client.get(game + '?quarter=2&scope=both&categories=dunk').json['total'] == 1
+    assert client.get(player + '?quarter=ot&role=assist').json['clips'] == []

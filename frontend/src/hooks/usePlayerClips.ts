@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchPlayerClips } from '../api';
 import type { PlayerClip } from '../types';
 
-export function usePlayerClips(playerId: number, role: string, clutch: boolean, subtype: string) {
+export function usePlayerClips(playerId: number, role: string, clutch: boolean, subtype: string, quarter: string) {
   const [clips, setClips] = useState<PlayerClip[]>([]);
   const [cursor, setCursor] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -23,7 +23,7 @@ export function usePlayerClips(playerId: number, role: string, clutch: boolean, 
     setCursor(null);
     setClips([]);
     setError('');
-    fetchPlayerClips(playerId, { role, clutch, subtype }, controller.signal).then(page => {
+    fetchPlayerClips(playerId, { role, clutch, subtype, quarter }, controller.signal).then(page => {
       if (token !== generation.current) return;
       setClips(page.clips);
       setCursor(page.cursor);
@@ -33,7 +33,7 @@ export function usePlayerClips(playerId: number, role: string, clutch: boolean, 
       if (token === generation.current) setLoading(false);
     });
     return () => { generation.current = token + 1; controller.abort(); };
-  }, [playerId, role, clutch, subtype]);
+  }, [playerId, role, clutch, subtype, quarter]);
 
   const loadMore = useCallback(async () => {
     if (cursor == null || busy.current) return;
@@ -41,7 +41,7 @@ export function usePlayerClips(playerId: number, role: string, clutch: boolean, 
     busy.current = true;
     setLoadingMore(true);
     try {
-      const page = await fetchPlayerClips(playerId, { role, clutch, subtype, cursor }, active.current?.signal);
+      const page = await fetchPlayerClips(playerId, { role, clutch, subtype, quarter, cursor }, active.current?.signal);
       if (token !== generation.current) return;
       setClips(previous => [...previous, ...page.clips]);
       setCursor(page.cursor);
@@ -53,7 +53,7 @@ export function usePlayerClips(playerId: number, role: string, clutch: boolean, 
         setLoadingMore(false);
       }
     }
-  }, [playerId, role, clutch, subtype, cursor]);
+  }, [playerId, role, clutch, subtype, quarter, cursor]);
 
   return { clips, loading, loadingMore, hasMore: cursor !== null, error, loadMore };
 }

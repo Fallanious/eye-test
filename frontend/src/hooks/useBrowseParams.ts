@@ -22,3 +22,8 @@ export function positiveId(value: string | null | undefined) {
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
+
+export function quarterFromParams(params: URLSearchParams) {
+  const quarter = params.get('quarter') ?? '';
+  return ['1', '2', '3', '4', 'ot'].includes(quarter) ? quarter : '';
+}
