@@ -1,5 +1,5 @@
 import QuarterFilter from './QuarterFilter';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { positiveId, quarterFromParams, useBrowseParams } from '../hooks/useBrowseParams';
 import { usePhone } from '../hooks/usePhone';
@@ -48,6 +48,7 @@ export default function TeamBrowser() {
   const [attempt, setAttempt] = useState(0);
   const { teamId, gameId } = useParams();
   const navigate = useNavigate();
+  const gamesRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,11 +60,17 @@ export default function TeamBrowser() {
 
   const team = teams.find(item => item.id === positiveId(teamId));
 
+  useEffect(() => {
+    if (!team || gameId) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    gamesRef.current?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+  }, [team, gameId]);
+
   if (loading && gameId) return <GameLoadingRows matchup count={1} />;
   if (!loading && error) return <div role="alert" className="notice">{error} <button onClick={() => { setLoading(true); setAttempt(a => a + 1); }}>Retry</button></div>;
   if (!loading && teamId && !team) return <p className="empty">Team not found.</p>;
   if (!loading && !teams.length) return <p className="empty">No team film is available yet.</p>;
-  const games = team && <TeamGames key={team.id} team={team} />;
+  const games = team && <TeamGames key={team.id} team={team} gamesRef={gamesRef} />;
   if (gameId) return games;
 
   return <section aria-label="Team film library">
@@ -77,7 +84,7 @@ export default function TeamBrowser() {
   </section>;
 }
 
-function TeamGames({ team }: { team: BrowserTeam }) {
+function TeamGames({ team, gamesRef }: { team: BrowserTeam; gamesRef?: RefObject<HTMLElement | null> }) {
   const { gameId } = useParams();
   const navigate = useNavigate();
   const [games, setGames] = useState<TeamGame[]>([]);
@@ -113,7 +120,7 @@ function TeamGames({ team }: { team: BrowserTeam }) {
       {error ? <p role="alert">{error}</p> : <p role="status">{loading ? 'Loading game…' : 'Game not found for this team.'}</p>}</>;
   }
 
-  return <section className="tb-games" aria-label={`${teamName(team.abbr)} games`}>
+  return <section ref={gamesRef} className="tb-games" aria-label={`${teamName(team.abbr)} games`}>
     <div className="tb-games-heading">
       <h2><TeamNameBlock team={team.abbr} /></h2>
       <span>{team.games} games with film</span>
