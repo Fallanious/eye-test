@@ -49,6 +49,7 @@ def test_player_maps_the_players_table():
     team = Team(abbr="MIL", city="Milwaukee", name="Bucks")
     assert repr(team) == "Team(id=None, abbr='MIL', city='Milwaukee', name='Bucks')"
     assert team.to_dict()["name"] == "Bucks"
+    assert team.to_dict()["league_id"] == "00"
     assert team.to_dict()["games"] is None
     assert "players" not in team.to_dict()
 

@@ -20,6 +20,26 @@ type FilmGame = Pick<TeamGame, 'id' | 'date' | 'season' | 'home' | 'away'>;
 type FilmTeam = Pick<BrowserTeam, 'id' | 'abbr' | 'name'>;
 function matchupLabel(game: FilmGame, team: FilmTeam) { return game.home === team.abbr ? `vs ${teamName(game.away)}` : `at ${teamName(game.home)}`; }
 function periodLabel(period: number) { return period <= 4 ? `Q${period}` : period === 5 ? 'OT' : `${period - 4}OT`; }
+const TEAM_LEAGUES = [['00', 'NBA'], ['20', 'G League']] as const;
+
+function TeamPicker({ teams, selectedId, onChoose }: { teams: BrowserTeam[]; selectedId?: number; onChoose: (id: number) => void }) {
+  return <div className="tb-team-groups" role="group" aria-label="Choose a team">
+    {TEAM_LEAGUES.map(([leagueId, label]) => {
+      const group = teams.filter(item => (item.league_id || '00') === leagueId);
+      if (!group.length) return null;
+      return <section key={leagueId} className="tb-league" aria-labelledby={`team-league-${leagueId}`}>
+        <h2 id={`team-league-${leagueId}`} className="tb-league-label">{label}</h2>
+        <div className="tb-team-picker">
+          {group.map(item => <button key={item.id} className="pb-team-tab pb-card" style={cardColors(item.abbr)}
+            aria-label={teamName(item.abbr)} title={teamName(item.abbr)} aria-pressed={item.id === selectedId}
+            onClick={() => onChoose(item.id)}>
+            <span className="pb-info">{TEAM_ALIASES[item.abbr] || item.abbr}</span>
+          </button>)}
+        </div>
+      </section>;
+    })}
+  </div>;
+}
 
 export default function TeamBrowser() {
   const [teams, setTeams] = useState<BrowserTeam[]>([]);
@@ -50,13 +70,7 @@ export default function TeamBrowser() {
     <header className="tb-heading"><div><h1>Teams</h1><p>Choose a team to see its games and watch clips.</p></div></header>
     <div className="tb-layout">
       <LoadingCrossfade ready={!loading} preview={<TeamPickerPreview />}>
-        <div className="tb-team-picker" role="group" aria-label="Choose a team">
-          {teams.map(item => <button key={item.id} className="pb-team-tab pb-card" style={cardColors(item.abbr)}
-            aria-label={teamName(item.abbr)} title={teamName(item.abbr)} aria-pressed={item.id === team?.id}
-            onClick={() => navigate(`/teams/${item.id}`)}>
-            <span className="pb-info">{TEAM_ALIASES[item.abbr] || item.abbr}</span>
-          </button>)}
-        </div>
+        <TeamPicker teams={teams} selectedId={team?.id} onChoose={id => navigate(`/teams/${id}`)} />
       </LoadingCrossfade>
       {games}
     </div>

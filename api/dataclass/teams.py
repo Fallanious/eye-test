@@ -35,6 +35,7 @@ class Team(Base):
             "id": self.id,
             "abbr": self.abbr,
             "name": self.name,
+            "league_id": self.league_id,
             "games": self.games,
         }
 

@@ -811,6 +811,29 @@ main {
   gap: 26px;
 }
 
+.tb-team-groups {
+  display: grid;
+  gap: 28px;
+}
+
+.tb-league-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 14px;
+  color: var(--dim);
+  font: 700 12px Manrope, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.tb-league-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--edge);
+}
+
 .tb-team-picker {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
