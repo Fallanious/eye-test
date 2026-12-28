@@ -36,6 +36,16 @@ const NBA_COLORS: Record<string, readonly [string, string, string]> = {
 
 export const TEAM_ALIASES: Record<string, string> = { BRK: 'BKN', CHO: 'CHA', PHO: 'PHX' };
 
+// 2026-27 G League parents. Mexico City has no NBA affiliate.
+const G_LEAGUE_PARENTS: Record<string, string> = {
+  AUS: 'SAS', CCG: 'WAS', CLC: 'CLE', CVL: 'LAL', CPS: 'ATL',
+  DEL: 'PHI', GRG: 'DEN', GBO: 'CHA', IWA: 'MIN', LTN: 'NOP',
+  LIN: 'BKN', MNE: 'BOS', MHU: 'MEM', MCC: 'DET', NOB: 'IND',
+  OKL: 'OKC', OSC: 'ORL', RAP: 'TOR', RGV: 'HOU', RCR: 'POR',
+  SLC: 'UTA', SDC: 'LAC', SCW: 'GSW', SXF: 'MIA', STO: 'SAC',
+  TEX: 'DAL', VAL: 'PHX', WES: 'NYK', WCB: 'CHI', WIS: 'MIL',
+};
+
 const TEAM_NAMES: Record<string, string> = {
   ATL: 'Atlanta Hawks', BOS: 'Boston Celtics', BKN: 'Brooklyn Nets',
   CHA: 'Charlotte Hornets', CHI: 'Chicago Bulls', CLE: 'Cleveland Cavaliers',
@@ -54,7 +64,8 @@ export function teamName(team: string) {
 }
 
 export function teamColors(team: string): readonly [string, string, string] {
-  return NBA_COLORS[TEAM_ALIASES[team] || team] || ['#242426', '#A68168', '#D8CEC5'];
+  const code = G_LEAGUE_PARENTS[team] || TEAM_ALIASES[team] || team;
+  return NBA_COLORS[code] || ['#242426', '#A68168', '#D8CEC5'];
 }
 
 export function cardColors(team: string): CSSProperties {
