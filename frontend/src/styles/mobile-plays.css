@@ -26,67 +26,122 @@
 .mobile-film video {
   display: block;
   width: 100%;
-  /* 120% of the previous inset 16:9 player's height. */
-  height: calc((100vw - 32px) * 0.675);
+  /* Match the film's shape so the controls sit on the picture, not a black strip. */
+  aspect-ratio: 16 / 9;
   object-fit: contain;
 }
 
 .mobile-film video:fullscreen {
   height: 100%;
+  aspect-ratio: auto;
 }
 
-.mobile-timeline {
+.mobile-controls {
+  position: absolute;
+  inset: auto 0 0;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  padding: 4px 6px 18px;
+  color: white;
+  pointer-events: none;
+  transition: opacity .2s;
 }
 
-.mobile-timeline input {
-  /* The thumb's center travels between the two 10px end insets. */
-  --position: calc(10px + (100% - 20px) * var(--played, 0));
-  --track: linear-gradient(to right, var(--ink) var(--position), var(--edge) var(--position));
+/* Keyboard focus brings hidden controls back. */
+.mobile-screen[data-controls=hidden] .mobile-controls:not(:has(:focus-visible)) {
+  opacity: 0;
+}
+
+/* Let taps reach the video, which shows the controls again. */
+.mobile-screen[data-controls=hidden] .mobile-controls:not(:has(:focus-visible)) > * {
+  pointer-events: none;
+}
+
+/* The clear border keeps a 44px tap area around a 36px dark backing. */
+.mobile-controls button,
+.mobile-controls button:hover {
+  pointer-events: auto;
+  height: 44px;
+  padding: 0;
+  border: 4px solid transparent;
+  background: #101010d9 padding-box;
+  cursor: pointer;
+  outline-offset: -3px;
+}
+
+.mobile-controls button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  border-radius: 50%;
+}
+
+.mobile-controls button:last-child {
+  margin-left: auto;
+}
+
+.mobile-controls button:active {
+  background-color: #444;
+}
+
+/* The line sits on the film's bottom edge. The tap area reaches above and below it. */
+input.mobile-scrubber {
+  /* Account for half the thumb at each end of the track. */
+  --position: calc(6px + (100% - 12px) * var(--played, 0));
+  --track: linear-gradient(to right, white var(--position), #8a8a8a var(--position));
   appearance: none;
   -webkit-appearance: none;
-  flex: 1;
-  min-width: 0;
-  height: 44px;
+  position: absolute;
+  inset: auto 0 -10px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
   margin: 0;
-  padding: 0;
-  border: none;
+  padding: 12px 0 0;
+  border: 0;
   background: transparent;
+  cursor: pointer;
+  outline-offset: -3px;
   touch-action: none;
 }
 
-.mobile-timeline input::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 6px;
+.mobile-scrubber::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 3px;
   background: var(--track);
 }
 
-.mobile-timeline input::-moz-range-track {
-  height: 6px;
-  border-radius: 6px;
+.mobile-scrubber::-moz-range-track {
+  height: 3px;
+  border-radius: 3px;
   background: var(--track);
 }
 
-.mobile-timeline input::-webkit-slider-thumb {
+.mobile-scrubber::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 20px;
-  height: 20px;
-  margin-top: -7px;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
   border-radius: 50%;
-  border: 2px solid var(--ink);
-  background: var(--ink);
+  background: white;
   box-shadow: 0 1px 4px #0005;
 }
 
-.mobile-timeline input::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+.mobile-scrubber::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  border: 2px solid var(--ink);
-  background: var(--ink);
+  border: none;
+  background: white;
   box-shadow: 0 1px 4px #0005;
+}
+
+/* While the buttons are hidden, show only the line. */
+.mobile-screen[data-controls=hidden] .mobile-scrubber:not(:active, :focus-visible)::-webkit-slider-thumb {
+  opacity: 0;
+}
+
+.mobile-screen[data-controls=hidden] .mobile-scrubber:not(:active, :focus-visible)::-moz-range-thumb {
+  opacity: 0;
 }
 
 .film-loading {
@@ -125,49 +180,73 @@
   .film-loading::before {
     animation: none;
   }
+
+  .mobile-controls {
+    transition: none;
+  }
 }
 
-.mobile-controls,
 .mobile-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 6px 0 12px;
+  font-size: 15px;
+}
+
+.mobile-filters h2 {
+  grid-column: 1 / -1;
+  margin-bottom: 2px;
+}
+
+.mobile-filters select,
+.mobile-filters .tb-player-anchor > button,
+.mobile-filters button[aria-pressed] {
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  font-weight: 500;
+}
+
+.mobile-filters select {
+  padding-right: 32px;
+  text-overflow: ellipsis;
+}
+
+.mobile-filters .tb-player-anchor > button,
+.mobile-filters button[aria-pressed] {
   display: flex;
-  gap: 6px;
-}
-
-.mobile-controls button {
-  flex: 1;
-  padding: 6px;
-}
-
-.mobile-filters {
-  margin: 10px 0;
-  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
 }
 
-.mobile-plays .tb-player-filters {
-  margin: 0 0 12px;
+.mobile-filters button[aria-pressed]::after {
+  content: '';
+  width: 30px;
+  height: 18px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 9px center, white 6px, transparent 7px) #555;
+}
+
+.mobile-filters button[aria-pressed=true]::after {
+  background: radial-gradient(circle at 21px center, var(--page-surface) 6px, transparent 7px) var(--ink);
+}
+
+/* Keep the roster picker in the grid and selected players below it. */
+.mobile-filters .tb-player-filters {
+  display: contents;
+  font-size: inherit;
+}
+
+.mobile-filters .tb-player-filters > button {
+  order: 1;
+  padding-inline: 6px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 .mobile-plays .tb-player-menu {
   z-index: 4;
-}
-
-.mobile-filters h2 {
-  margin-right: auto;
-}
-
-.mobile-filters button[aria-pressed=true] {
-  background: var(--ink);
-  color: var(--page-surface);
-  font-weight: 700;
-}
-
-.mobile-row small {
-  color: var(--dim);
-}
-
-.mobile-filters select {
-  padding: 8px 32px 8px 8px;
 }
 
 .mobile-row {
@@ -184,6 +263,7 @@
 }
 
 .mobile-row small {
+  color: var(--dim);
   display: block;
   margin-top: 4px;
 }
@@ -211,17 +291,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.mobile-controls button:first-child {
-  background: var(--ink);
-  color: var(--page-surface);
-}
-
 @media (max-width: 360px) {
 
-  .mobile-controls button,
-  .mobile-filters select,
-  .mobile-filters button {
+  .mobile-filters {
     font-size: 14px;
+  }
+
+  .mobile-filters select {
+    padding-inline: 7px 24px;
+    background-position: right 7px center;
   }
 
   .mobile-row>span:last-child {
